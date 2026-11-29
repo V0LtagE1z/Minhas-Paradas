@@ -4,8 +4,8 @@
 set -u
 here=$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-mkdir "$tmp/fake" "$tmp/bin"
-for s in setup.sh mirrors.sh nvidia.sh oxwm-setup.sh caelestia-setup.sh backup-disco.sh; do
+mkdir "$tmp/fake" "$tmp/bin" "$tmp/Termux"
+for s in setup.sh mirrors.sh nvidia.sh oxwm-setup.sh caelestia-setup.sh backup-disco.sh Termux/Backup_Termux.sh Termux/Backup-Restore.sh; do
   # cada script de mentira mostra os argumentos e as variáveis que as opções do menu podem ligar
   printf '#!/usr/bin/env bash\necho "FAKE %s $*"\necho "ENV SKIP_MIRRORS=${SKIP_MIRRORS:-} SKIP_LOCALES=${SKIP_LOCALES:-} SKIP_TERMUX_UPGRADE=${SKIP_TERMUX_UPGRADE:-} WSL_INSTALL_GUI=${WSL_INSTALL_GUI:-}"\n' "$s" > "$tmp/$s"
 done
@@ -260,7 +260,7 @@ run '\nqq'; hasnt 'Kitty e fonte no Linux'; hasnt 'Usuário padrão do WSL'
 
 # ─── Menu pai e Backup ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 # Menu pai (MENU_START= vazio): 0 Instalação | 1 Backup | 2 Mostrar todas | 3 Reiniciar | 4 Desligar | 5 Fechar | 6 Sair
-# Tela de Backup (Arch desktop): 0 Limpar | 1 Fazer backup | 2 Restaurar | 3 Mostrar todas | ... (o placeholder do Termux só no Termux)
+# Tela de Backup (Arch desktop): 0 Limpar | 1 Fazer backup | 2 Restaurar | 3 Mostrar todas | ... (no Termux: 0 Termux: fazer backup | 1 Termux: restaurar backup | 2 Mostrar todas)
 run 'q' MENU_START=
 has 'Instalação e configuração'; has 'configurações do sistema'; has 'q sair'; has 'Fechar este terminal'; grep -qE '│ +Backup +│' <<<"$out" || { echo 'FALHOU: faltou o item Backup'; fail=1; }
 hasnt 'Setup completo'; hasnt 'Limpar antes do backup'; hasnt 'q voltar'
@@ -281,7 +281,7 @@ run 'q' MENU_START= "$TERMUX"; hasnt 'Reiniciar'; has 'Instalação e configura�
 
 # Backup: os três itens e o que cada opção vira na linha de comando.
 run 'q' MENU_START=backup
-has 'Limpar antes do backup'; has 'Fazer backup do disco'; has 'Restaurar backup do disco'; hasnt 'Termux: backup'; hasnt 'Setup completo'
+has 'Limpar antes do backup'; has 'Fazer backup do disco'; has 'Restaurar backup do disco'; hasnt 'Termux: fazer backup'; hasnt 'Termux: restaurar backup'; hasnt 'Setup completo'
 run '\nrs\nq' MENU_START=backup
 has 'limpar o sistema para o backup'; has 'FAKE backup-disco.sh limpar'
 [[ $out == *'━━ ▶ Limpar antes do backup ━'*'$ bash backup-disco.sh limpar'*'FAKE backup-disco.sh limpar'*'✔ backup-disco.sh terminou (código 0)'* ]] \
@@ -304,7 +304,7 @@ run 'j\nj\nrs\nq' MENU_START=; has 'FAKE backup-disco.sh backup'
 # Onde não há disco de verdade (Termux, proot, WSL): os itens somem; com "mostrar todas" voltam em vermelho, sem rodar.
 for env in "$TERMUX" FORCE_PROOT=1 KERNEL_RELEASE=5.15.153.1-microsoft-standard-WSL2; do
   run 'q' MENU_START=backup "$env"; hasnt 'Limpar antes do backup'; hasnt 'Fazer backup do disco'; hasnt 'Restaurar backup do disco'
-  run 'akkq' MENU_START=backup "$env"; has '✗ Fazer backup do disco'; has 'Nem no WSL, Termux nem proot'   # a seleção fica onde estava; kk sobe até um item vermelho
+  run 'akkkq' MENU_START=backup "$env"; has '✗ Fazer backup do disco'; has 'Nem no WSL, Termux nem proot'   # a seleção fica no "mostrar todas"; kkk sobe até um item vermelho de disco
   run 'a\nq' MENU_START=backup "$env"; hasnt 'FAKE backup-disco.sh'; hasnt 'Tem certeza'
 done
 # No menu pai, o Backup só existe onde a tela tem o que mostrar: desktop e Termux (WSL e proot não: ela ficaria vazia).
@@ -314,12 +314,26 @@ for env in FORCE_PROOT=1 KERNEL_RELEASE=5.15.153.1-microsoft-standard-WSL2; do
   run 'ajq' MENU_START= "$env"; has 'Nem no WSL nem no proot'
 done
 run 'q' MENU_START= "$TERMUX"; grep -qE '│ +Backup +│' <<<"$out" || { echo "FALHOU: o Termux devia ter o Backup (do Termux)"; fail=1; }
-# Termux: o item do backup do Termux aparece (e só ele); Enter mostra como rodar hoje e não chama script nenhum.
-run 'q' MENU_START=backup "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; has 'Termux: backup e restauração'; hasnt 'Limpar antes do backup'
-run '\nq' MENU_START=backup "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"
-has '▶ Termux: backup e restauração'; has 'zsh Termux/Backup_Termux.sh'; has 'zsh Termux/Backup-Restore.sh'; hasnt 'FAKE'; hasnt 'Tem certeza'
-run 'q' MENU_START=backup; hasnt 'Termux: backup'                                                           # fora do Termux ele nem aparece
-run 'aq' MENU_START=backup; has '✗ Termux: backup e restauração'; hasnt 'FAKE'                              # em "mostrar todas": vermelho, sem rodar
+# Termux: aparecem os dois itens do Termux (e só eles), cada um com seu submenu; o resto da tela some.
+run 'q' MENU_START=backup "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; has 'Termux: fazer backup'; has 'Termux: restaurar backup'; hasnt 'Limpar antes do backup'; hasnt 'Em breve'
+# Fazer backup: o script de Termux/ roda com bash (não zsh), sem nenhuma opção por padrão, e pede "Tem certeza" antes.
+run '\nrs\nq' MENU_START=backup "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"
+has 'fazer o backup do Termux'; has 'FAKE Termux/Backup_Termux.sh'; hasnt '--nivel'; hasnt '--dry-run'
+[[ $out == *'━━ ▶ Termux: fazer backup ━'*'$ bash Termux/Backup_Termux.sh'*'FAKE Termux/Backup_Termux.sh'*'✔ Termux/Backup_Termux.sh terminou (código 0)'* ]] \
+  || { echo "FALHOU: faltou o título, o comando ou a linha de fim em volta do Backup_Termux.sh"; fail=1; }
+run '\n\nr\nq'    MENU_START=backup "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; has 'FAKE Termux/Backup_Termux.sh --dry-run'; hasnt 'Tem certeza'
+run '\nj\nrs\nq'   MENU_START=backup "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; has 'FAKE Termux/Backup_Termux.sh --nivel=12'
+run '\nj\n\nrs\nq' MENU_START=backup "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; has 'FAKE Termux/Backup_Termux.sh --nivel=3'
+run '\n\nj\nr\nq' MENU_START=backup "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; has 'FAKE Termux/Backup_Termux.sh --dry-run --nivel=12'; hasnt 'Tem certeza'
+run '\nrn'          MENU_START=backup "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; has 'Tem certeza'; hasnt 'FAKE Termux'                  # n cancela e nada roda
+# Restaurar: o próprio script lista os backups e pergunta qual; o menu só passa --dry-run se pedir.
+run 'j\nrs\nq'  MENU_START=backup "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; has 'restaurar o backup do Termux'; has 'FAKE Termux/Backup-Restore.sh'; hasnt '--dry-run'
+run 'j\n\nr\nq' MENU_START=backup "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; has 'FAKE Termux/Backup-Restore.sh --dry-run'; hasnt 'Tem certeza'
+run 'j\nrn'      MENU_START=backup "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; has 'Tem certeza'; hasnt 'FAKE Termux'
+# Do menu pai: Backup → Termux: fazer backup → Executar.
+run 'j\n\nrs\nq' MENU_START= "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; has 'FAKE Termux/Backup_Termux.sh'
+run 'q' MENU_START=backup; hasnt 'Termux: fazer backup'; hasnt 'Termux: restaurar backup'                      # fora do Termux eles nem aparecem
+run 'aq' MENU_START=backup; has '✗ Termux: fazer backup'; has '✗ Termux: restaurar backup'; hasnt 'FAKE'    # em "mostrar todas": vermelho, sem rodar
 # Terminal estreito (40 colunas): nada cortado no menu pai, na tela de Backup, nos submenus e nos "Tem certeza".
 for os in arch ubuntu fedora alpine; do
   run "${walk}q" COLUMNS=40 MENU_START= OS_RELEASE_FILE="$tmp/os-$os"; hasnt '…'
@@ -328,6 +342,12 @@ for os in arch ubuntu fedora alpine; do
     run "${item}\n${walk}qq" COLUMNS=40 MENU_START=backup OS_RELEASE_FILE="$tmp/os-$os"; hasnt '…'
     run "${item}\nr" COLUMNS=40 MENU_START=backup OS_RELEASE_FILE="$tmp/os-$os"; hasnt '…'
   done
+done
+# O Termux em pé (40 colunas) é o uso principal dos itens novos: tela, submenus, "Tem certeza" e "mostrar todas" sem nada cortado.
+run "${walk}q" COLUMNS=40 MENU_START= "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; hasnt '…'
+for item in '' j; do
+  run "${item}\n${walk}qq" COLUMNS=40 MENU_START=backup "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; hasnt '…'
+  run "${item}\nr" COLUMNS=40 MENU_START=backup "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; hasnt '…'
 done
 for env in "$TERMUX" FORCE_PROOT=1 KERNEL_RELEASE=5.15.153.1-microsoft-standard-WSL2; do
   run "a${walk}q" COLUMNS=40 MENU_START=backup "$env"; hasnt '…'
@@ -395,6 +415,11 @@ grep -qx "$raw/main/.config/caelestia/hypr-vars.lua" "$tmp/curl.log" || { echo "
 remote 'j\nrs\nq' MENU_START=backup; has 'REMOTE backup-disco.sh backup'; has "STDIN=$tmp/in"
 [[ $(cat "$tmp/curl.log") == "$raw/main/backup-disco.sh" ]] || { echo "FALHOU: o backup devia baixar só o backup-disco.sh, baixou: $(tr '\n' ' ' < "$tmp/curl.log")"; fail=1; }
 remote 'jj\nrs\nq' MENU_START=backup MENU_REF=v1; [[ $(cat "$tmp/curl.log") == "$raw/v1/backup-disco.sh" ]] || { echo "FALHOU: devia baixar o backup-disco.sh de v1, baixou: $(tr '\n' ' ' < "$tmp/curl.log")"; fail=1; }
+# Termux sem clone: baixa só o script escolhido, que mora em Termux/ (a pasta é criada), e o roda com o terminal como stdin.
+remote '\nrs\nq' MENU_START=backup PREFIX=/data/data/com.termux/files/usr OS_RELEASE_FILE="$tmp/os-empty"; has 'REMOTE Backup_Termux.sh'; has "STDIN=$tmp/in"
+[[ $(cat "$tmp/curl.log") == "$raw/main/Termux/Backup_Termux.sh" ]] || { echo "FALHOU: o backup do Termux devia baixar só Termux/Backup_Termux.sh, baixou: $(tr '\n' ' ' < "$tmp/curl.log")"; fail=1; }
+remote 'j\nrs\nq' MENU_START=backup MENU_REF=v1 PREFIX=/data/data/com.termux/files/usr OS_RELEASE_FILE="$tmp/os-empty"; has 'REMOTE Backup-Restore.sh'
+[[ $(cat "$tmp/curl.log") == "$raw/v1/Termux/Backup-Restore.sh" ]] || { echo "FALHOU: o restore devia baixar só Termux/Backup-Restore.sh de v1, baixou: $(tr '\n' ' ' < "$tmp/curl.log")"; fail=1; }
 # Abrir o menu pai e entrar no Backup sem escolher nada não baixa nada.
 remote 'j\nqq' MENU_START=; [[ ! -s $tmp/curl.log ]] || { echo "FALHOU: só navegar baixou algo: $(fetched)"; fail=1; }
 # Download que falha: erro claro, o menu continua (não cai), nada roda e nada sobra em disco.

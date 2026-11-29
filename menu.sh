@@ -177,15 +177,6 @@ power() {  # reboot|poweroff  verbo — o menu já perguntou "Tem certeza?"
   $su "$1" || echo "[!!] não consegui $2 (em container isso não existe)."
 }
 
-# shortcut: o backup do Termux (Termux/Backup_Termux.sh e Backup-Restore.sh, escritos em zsh) ainda não roda pelo menu: o item
-#   só mostra o comando. Upgrade: rodar os dois com zsh no run_script (hoje ele sempre usa bash) e trazê-los em "need".
-termux_backup_soon() {
-  rule "▶ $TITLE"
-  echo "[!!] Ainda não está ligado ao menu. No Termux, dentro do repo clonado, rode:"
-  echo "     zsh Termux/Backup_Termux.sh     (faz o backup em ~/storage/shared/Documents)"
-  echo "     zsh Termux/Backup-Restore.sh    (restaura; aceita o caminho do arquivo)"
-}
-
 close_terminal() {
   # "exit" aqui só encerraria o menu; fechar o terminal é mandar SIGHUP ao shell que o chamou.
   case $(cat "/proc/$PPID/comm" 2>/dev/null) in
@@ -218,12 +209,13 @@ build_menu() {
   case $SCREEN in
     root)
       item true "" "Instalação e configuração" "Setup, dotfiles, mirrors e outras|configurações do sistema" "" "screen:install"
-      item 'can_disk || ((IS_TERMUX))' "Nem no WSL nem no proot" "Backup" "Backup e restauração de discos|(Termux: em breve)" "" "screen:backup" ;;   # a tela nunca fica vazia
+      item 'can_disk || ((IS_TERMUX))' "Nem no WSL nem no proot" "Backup" "Backup e restauração de discos|(no Termux: o do próprio Termux)" "" "screen:backup" ;;   # a tela nunca fica vazia
     backup)
       item can_disk "Nem no WSL, Termux nem proot" "Limpar antes do backup" "Cache, journal, snapshots e fstrim|(roda no sistema normal)" "" "sub:bk_limpar"
       item can_disk "Nem no WSL, Termux nem proot" "Fazer backup do disco" "Disco inteiro em .img.zst. Rode no|live boot (SystemRescue)" "" "sub:bk_backup"
       item can_disk "Nem no WSL, Termux nem proot" "Restaurar backup do disco" "SOBRESCREVE um disco inteiro;|rode no live boot (SystemRescue)" "" "sub:bk_restaurar"
-      item '((IS_TERMUX))' "só no Termux" "Termux: backup e restauração" "Em breve no menu; Enter mostra|como rodar hoje" "" "termux_backup_soon" ;;
+      item '((IS_TERMUX))' "só no Termux" "Termux: fazer backup" "home e usr em .tar.zst, em|~/storage/shared/Documents" "" "sub:tm_backup"
+      item '((IS_TERMUX))' "só no Termux" "Termux: restaurar backup" "SOBRESCREVE home e usr com um|backup do Termux" "" "sub:tm_restaurar" ;;
     *)
       item true "" "Setup completo" "Escolha as opções e rode o setup|(simular, repos, temas...)" "" "sub:setup"
       item true "" "Dotfiles: só aplicar" "Baixa e aplica .zshrc, p10k e|kitty.conf (backup .bak)" "aplicar só os dotfiles" "run_script setup.sh --dotfiles"
@@ -440,6 +432,18 @@ sub_bk_backup() {
 sub_bk_restaurar() {
   sub_reset; SUB_SCRIPT=backup-disco.sh; SUB_BASE=(restaurar); SUB_CONF="restaurar um backup de disco"
   sopt "Simular (dry-run)" "Mostra o que seria feito|sem alterar nada" "não|sim" "-|--dry-run"
+}
+
+# Backup do Termux (Termux/Backup_Termux.sh e Backup-Restore.sh): o restore lista os backups da pasta e pergunta qual restaurar.
+sub_tm_backup() {
+  sub_reset; SUB_SCRIPT=Termux/Backup_Termux.sh; SUB_CONF="fazer o backup do Termux"
+  sopt "Simular (dry-run)" "Mostra o destino e o comando|sem gravar nada" "não|sim" "-|--dry-run"
+  sopt "Compressão (zstd)" "Nível do zstd: 19 é o menor e mais|lento; 12 poupa o celular" "19|12|3" "-|--nivel=12|--nivel=3"
+}
+
+sub_tm_restaurar() {
+  sub_reset; SUB_SCRIPT=Termux/Backup-Restore.sh; SUB_CONF="restaurar o backup do Termux"
+  sopt "Simular (dry-run)" "Confere o arquivo e a arquitetura|sem extrair nada" "não|sim" "-|--dry-run"
 }
 
 sub_go() {  # 0 = pode rodar (antes confirma, se vai alterar o sistema); 1 = não
