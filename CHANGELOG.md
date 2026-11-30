@@ -2,12 +2,14 @@
 
 Mudanças notáveis do `setup.sh` e do repositório. Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Abaixo de 1.0.0 vale o item 4 do SemVer: novidades e mudanças de comportamento sobem o MINOR (`0.Y.0`) e só correções sobem o PATCH (`0.Y.Z`); a 1.0.0 fica para quando as opções, as variáveis de ambiente e o menu forem declarados estáveis. A data de cada versão é a do merge na `main`.
 
-## [Não lançado]
+## [0.19.1] - 2026-11-30
+
+Branch `changelog-semver`, PR #38. Só documentação, por isso PATCH.
 
 ### Alterado
 
 - **`CHANGELOG.md` numera as entradas por versão (SemVer) em vez de por data.** Cada seção que era "Não lançado (branch X)" ou "Antes (branch X)" virou uma versão `0.Y.Z`, na ordem em que entrou na `main`: PRs #9 a #36 e o commit `f18c2bb` (`dotfiles-sem-clone`, que entrou direto). A `0.1.0` é só o ponto de partida (o que já existia antes do changelog, sem detalhes). A data do título é a do merge na `main`, que pode diferir da que estava escrita na seção (a `menu-cli`, por exemplo, estava como 2026-11-05 e entrou em 2026-11-06). Os subtítulos `####` viraram `###`, o `### AAAA-MM-DD` de cada seção saiu e as seções passaram a ficar em ordem decrescente de versão (a `nvidia-correcoes` e a `pacman-color-progress` estavam trocadas). O texto das entradas ficou intacto, exceto seis referências cruzadas que diziam "branch", "seção acima", "veja acima", "logo abaixo", "ainda não mesclada" ou citavam só a data, e agora apontam para a versão.
-- **Limites:** o repositório não tem tags git, então os números ainda são só rótulos: nada no `setup.sh` nem no `menu.sh` os lê. A escolha entre MINOR e PATCH foi minha, pelo conteúdo de cada seção (só correções = PATCH: `0.6.1`, `0.10.1`, `0.11.1` e `0.13.1`).
+- **Tags e limites:** a convenção é uma tag git `vX.Y.Z` no commit de merge de cada versão (a `v0.10.0` no commit direto `f18c2bb`); a `v0.19.1` só pode ser criada depois do merge da PR #38, no commit de merge dela. Nada no `setup.sh` nem no `menu.sh` lê os números. A escolha entre MINOR e PATCH foi minha, pelo conteúdo de cada seção (só correções = PATCH: `0.6.1`, `0.10.1`, `0.11.1` e `0.13.1`).
 
 ## [0.19.0] - 2026-11-30
 
