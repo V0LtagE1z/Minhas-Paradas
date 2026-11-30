@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Instalador da config OXWM (migrada do Caelestia).
 # Rode a partir do repo (a config fica em .config/oxwm/config.lua, ao lado deste arquivo): bash oxwm-setup.sh
+# O oxwm é compilado da fonte, em qualquer distro, com o Zig 0.16.0 do tarball oficial (nada de AUR nem de zig dos repos).
 set -euo pipefail
 
 usage() {
@@ -49,8 +50,9 @@ fi
 # ------------------------------------------------------------------ distro
 # shortcut: só Arch, Debian/Ubuntu e Fedora (e derivadas); outras usam --sem-sistema.
 family=other
-if [ -r /etc/os-release ]; then
-    . /etc/os-release
+os_release="${OS_RELEASE_FILE:-/etc/os-release}"   # OS_RELEASE_FILE e UNAME_M: mesmos nomes do setup.sh (servem ao teste)
+if [ -r "$os_release" ]; then
+    . "$os_release"
     case " ${ID:-} ${ID_LIKE:-} " in
         *" arch "*) family=arch ;;
         *" debian "* | *" ubuntu "*) family=debian ;;
@@ -125,7 +127,7 @@ native_name() {
 
 pm_has() {
     case "$family" in
-        arch) "$helper" -Si "$1" ;;
+        arch) pacman -Si "$1" ;;
         debian) apt-cache show "$1" ;;
         fedora) dnf -q info "$1" ;;
         suse) zypper -n info "$1" ;;
@@ -136,7 +138,7 @@ pm_has() {
 pm_install() {
     local rc=0
     case "$family" in
-        arch) run "$helper" -S --needed "$@" ;;
+        arch) run sudo pacman -S --needed "$@" ;;
         debian) run sudo apt-get install -y "$@" ;;
         fedora) run sudo dnf install -y "$@" ;;
         suse) # 102/103/106 = instalou, com pendência (reiniciar, etc.); mesmo critério do setup.sh
@@ -146,27 +148,69 @@ pm_install() {
     esac
 }
 
-# Fora do Arch não há AUR: compila o oxwm (zig) num prefixo temporário e copia para /usr/local.
-build_oxwm() {
-    local deps=() src
-    case "$family" in
-        debian) deps=(git pkg-config libx11-dev libxft-dev libfreetype-dev libfontconfig-dev libxinerama-dev) ;;
-        fedora) deps=(git pkgconf-pkg-config libX11-devel libXft-devel freetype-devel fontconfig-devel libXinerama-devel) ;;
-        suse) deps=(git pkg-config libX11-devel libXft-devel freetype2-devel fontconfig-devel libXinerama-devel) ;;
-        alpine) deps=(git pkgconf libx11-dev libxft-dev freetype-dev fontconfig-dev libxinerama-dev) ;;
+# Zig fixo em 0.16.0: o oxwm ainda não compila com o 0.17.x. Tarball oficial (https://ziglang.org/download/index.json),
+# conferido por SHA-256 e instalado em /usr/local. O build chama $ZIG pelo caminho completo, então um zig de outra
+# versão que a distro tenha no PATH não atrapalha.
+ZIG_VER=0.16.0
+PREFIX_OXWM="${OXWM_PREFIX:-/usr/local}"   # onde o Zig e o oxwm são instalados (OXWM_PREFIX só existe para o teste)
+ZIG_DIR=$PREFIX_OXWM/lib/zig-$ZIG_VER
+ZIG=$PREFIX_OXWM/bin/zig
+
+# $1 = pasta de trabalho temporária.
+install_zig() {
+    local arch sha name m="${UNAME_M:-$(uname -m)}"
+    if [ "$DRY_RUN" -eq 0 ] && [ "$("$ZIG" version 2>/dev/null)" = "$ZIG_VER" ]; then
+        echo "Zig $ZIG_VER já instalado em $ZIG."
+        return 0
+    fi
+    # shortcut: só x86_64 e aarch64; outra arquitetura: pegar o shasum dela no index.json e somar aqui
+    case "$m" in
+        x86_64 | amd64) arch=x86_64; sha=70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00 ;;
+        aarch64 | arm64) arch=aarch64; sha=ea4b09bfb22ec6f6c6ceac57ab63efb6b46e17ab08d21f69f3a48b38e1534f17 ;;
+        *) echo "Erro: sem tarball do Zig $ZIG_VER configurado para $m (só x86_64 e aarch64)." >&2; exit 1 ;;
     esac
-    pm_install "${deps[@]}"
-    if [ "$DRY_RUN" -eq 0 ] && ! command -v zig >/dev/null 2>&1; then
-        echo "Erro: o zig não está nos repositórios da distro. Instale por https://ziglang.org/download e rode de novo." >&2
+    name="zig-$arch-linux-$ZIG_VER"
+    run curl -fL --retry 3 -o "$1/zig.tar.xz" "https://ziglang.org/download/$ZIG_VER/$name.tar.xz"
+    run bash -c 'cd "$1" && echo "$2  zig.tar.xz" | sha256sum -c - >/dev/null \
+        || { echo "Erro: o SHA-256 do tarball do Zig não confere." >&2; exit 1; }' _ "$1" "$sha"
+    run tar -xJf "$1/zig.tar.xz" -C "$1"
+    run sudo mkdir -p "$PREFIX_OXWM/lib" "$PREFIX_OXWM/bin"
+    run sudo rm -rf "$ZIG_DIR"
+    run sudo mv "$1/$name" "$ZIG_DIR"
+    run sudo ln -sf "$ZIG_DIR/zig" "$ZIG"
+    if [ "$DRY_RUN" -eq 0 ] && [ "$("$ZIG" version 2>/dev/null)" != "$ZIG_VER" ]; then
+        echo "Erro: o Zig instalado em $ZIG não reporta a versão $ZIG_VER." >&2
         exit 1
     fi
-    if [ "$DRY_RUN" -eq 1 ]; then src=/tmp/oxwm-build; else src="$(mktemp -d)"; fi
-    run git clone --depth 1 https://github.com/tonybanters/oxwm "$src/oxwm"
-    run bash -c 'cd "$1" && zig build -Doptimize=ReleaseSmall --prefix "$2"' _ "$src/oxwm" "$src/out"
-    run sudo cp -a "$src/out/." /usr/local/
-    run rm -rf "$src"
-    if [ "$DRY_RUN" -eq 0 ] && [ ! -x /usr/local/bin/oxwm ]; then
-        echo "Erro: a compilação não gerou /usr/local/bin/oxwm." >&2
+}
+
+# Em qualquer distro (inclusive Arch): instala as dependências, o Zig do tarball, compila o oxwm num prefixo
+# temporário e copia para /usr/local.
+build_oxwm() {
+    local deps=()
+    case "$family" in
+        arch) deps=(git curl tar xz pkgconf libx11 libxft freetype2 fontconfig libxinerama) ;;
+        debian) deps=(git curl tar xz-utils pkg-config libx11-dev libxft-dev libfreetype-dev libfontconfig-dev libxinerama-dev) ;;
+        fedora) deps=(git curl tar xz pkgconf-pkg-config libX11-devel libXft-devel freetype-devel fontconfig-devel libXinerama-devel) ;;
+        suse) deps=(git curl tar xz pkg-config libX11-devel libXft-devel freetype2-devel fontconfig-devel libXinerama-devel) ;;
+        alpine) deps=(git curl tar xz pkgconf libx11-dev libxft-dev freetype-dev fontconfig-dev libxinerama-dev) ;;
+    esac
+    pm_install "${deps[@]}"
+    # WORK é global de propósito: o trap roda ao sair do script, quando uma variável local já não existe (e o set -u quebraria)
+    if [ "$DRY_RUN" -eq 1 ]; then
+        WORK=/tmp/oxwm-build
+    else
+        WORK="$(mktemp -d)"
+        trap 'rm -rf "$WORK"' EXIT
+    fi
+    install_zig "$WORK"
+    run git clone --depth 1 https://github.com/tonybanters/oxwm "$WORK/oxwm"
+    run bash -c 'cd "$1" && "$3" build -Doptimize=ReleaseSmall --prefix "$2"' _ "$WORK/oxwm" "$WORK/out" "$ZIG"
+    run sudo mkdir -p "$PREFIX_OXWM"
+    run sudo cp -a "$WORK/out/." "$PREFIX_OXWM/"
+    run rm -rf "$WORK"
+    if [ "$DRY_RUN" -eq 0 ] && [ ! -x "$PREFIX_OXWM/bin/oxwm" ]; then
+        echo "Erro: a compilação não gerou $PREFIX_OXWM/bin/oxwm." >&2
         exit 1
     fi
 }
@@ -212,27 +256,14 @@ case "$dm" in
     sddm) PKGS+=(sddm) ;;
     lightdm) PKGS+=(lightdm lightdm-gtk-greeter) ;;
 esac
-if [ "$family" = arch ]; then PKGS+=(oxwm-git); fi
 
 # ------------------------------------------------------------------ sistema
 if [ "$SKIP_SYS" -eq 0 ]; then
-    helper=""
-    if [ "$family" = arch ]; then
-        for h in paru yay; do
-            if command -v "$h" >/dev/null 2>&1; then helper="$h"; break; fi
-        done
-        if [ -z "$helper" ]; then
-            echo "Erro: preciso de paru ou yay (o oxwm-git vem do AUR)." >&2
-            exit 1
-        fi
-    elif ! command -v zig >/dev/null 2>&1; then
-        PKGS+=(zig)
-    fi
-
     echo
     echo "Vou fazer o seguinte:"
-    echo "  - instalar (com ${helper:-o gerenciador de pacotes da distro}) os pacotes que ainda faltam"
-    if [ "$family" != arch ]; then echo "  - compilar o oxwm com zig e instalar em /usr/local"; fi
+    echo "  - instalar (com o gerenciador de pacotes da distro) os pacotes que ainda faltam"
+    echo "  - baixar o Zig $ZIG_VER (tarball oficial, conferido por SHA-256) e instalar em $PREFIX_OXWM"
+    echo "  - compilar o oxwm com esse Zig e instalar em $PREFIX_OXWM"
     echo "  - criar /etc/X11/xorg.conf.d/40-flat-accel.conf (mouse sem aceleração)"
     if [ "$want_startx" -eq 1 ]; then echo "  - criar ~/.xinitrc (iniciar com startx)"; fi
     if [ -n "$dm" ]; then echo "  - instalar e habilitar o $dm (vale a partir do próximo boot)"; fi
@@ -259,7 +290,7 @@ if [ "$SKIP_SYS" -eq 0 ]; then
         echo "Pacotes não encontrados (instale à mão se precisar): ${faltando[*]}"
     fi
     pm_install "${ok[@]}"
-    if [ "$family" != arch ]; then build_oxwm; fi
+    build_oxwm
 
     run sudo mkdir -p /etc/X11/xorg.conf.d
     run sudo tee /etc/X11/xorg.conf.d/40-flat-accel.conf >/dev/null <<'EOF_XORG'
@@ -381,7 +412,7 @@ setup_dm() {
         DM_PREV="$(basename "$(readlink -f /etc/systemd/system/display-manager.service)")"
     fi
 
-    # O oxwm-git normalmente já instala a sessão; só cria se estiver faltando.
+    # Só cria a sessão se o build do oxwm não a instalou.
     if [ ! -f /usr/share/xsessions/oxwm.desktop ]; then
         run sudo mkdir -p /usr/share/xsessions
         run sudo tee /usr/share/xsessions/oxwm.desktop >/dev/null <<'EOF_DESK'

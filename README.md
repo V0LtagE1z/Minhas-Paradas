@@ -22,10 +22,11 @@ curl -fsSL https://raw.githubusercontent.com/V0LtagE1z/Minhas-Paradas/main/menu.
 | `tests/caelestia.test.sh` | Teste do `caelestia-setup.sh` com `pacman`, `paru` e `caelestia` de mentira num `HOME` temporário (ordem das chamadas, backup, `--so-atalhos`, erros) e dos dois `.lua`, carregados com o `lupa` (Python) contra uma API `hl` de mentira; não instala nada |
 | `tests/alarm-rootfs.test.sh` | Teste da instalação do Arch no `proot-distro` (Termux) com um GnuPG de verdade e chaves de teste: só instala o rootfs do Arch Linux ARM com assinatura válida da chave fixada; recusa arquivo adulterado, assinatura de outra chave, chave expirada, `.sig` ausente e keyserver fora do ar; confere também x86_64, arquitetura sem suporte, `--dry-run` e a limpeza do download. O keyserver, o `curl` e o `proot-distro` são de mentira; não usa a rede |
 | `tests/dotfiles.test.sh` | Teste do `setup.sh --dotfiles` e `--wallpapers` com um `curl` de mentira que serve os arquivos desta pasta: confere as URLs, o que é baixado, o backup `.bak`, a pasta dos wallpapers (Imagens ou Pictures) e os erros; roda num `HOME` temporário |
+| `tests/oxwm-zig.test.sh` | Teste do `oxwm-setup.sh`: `--dry-run` em cada família de distro e arquitetura (URL e SHA-256 do tarball, ordem dos passos, nada de AUR) e execução de verdade com `curl`, `sudo`, `git` e `pacman` de mentira numa pasta temporária (`OXWM_PREFIX`): instala o Zig, compila com o caminho completo mesmo com outro `zig` no `PATH`, não baixa de novo e aborta com SHA-256 errado; não usa a rede nem escreve fora da pasta temporária |
 | `tests/nvidia.test.sh` | Teste do `nvidia.sh` carregado com `source` e os ganchos `NVSH_*` numa pasta temporária: mesclagem dos parâmetros do kernel, edição do GRUB e do Limine em `--dry-run`, a recusa do `--proprietary` no Arch, a mensagem de cancelamento, o shebang/bit de execução e a leitura de um `/boot` 700 (com `sudo` de mentira); não instala nada e não lê o `/boot` de verdade |
 | `nvidia.sh` | Detecta a GPU NVIDIA e instala o driver (open ou legado 580xx; proprietário só fora do Arch), com modeset, initramfs e PRIME. É independente do `setup.sh` (veja "nvidia.sh") |
 | `caelestia-setup.sh` | Instala o Caelestia (shell + Hyprland) com o instalador oficial e aplica a sua config, copiando `.config/caelestia/` (`hypr-vars.lua`, `hypr-user.lua` e `shell.json`; veja "Caelestia") |
-| `oxwm-setup.sh` | Instala a configuração do OXWM (gerenciador de janelas X11), migrada do Caelestia/Hyprland; lê o `.config/oxwm/config.lua` (veja "OXWM") |
+| `oxwm-setup.sh` | Compila o OXWM (gerenciador de janelas X11) com o Zig 0.16.0 do tarball oficial e instala a configuração dele, migrada do Caelestia/Hyprland; lê o `.config/oxwm/config.lua` (veja "OXWM") |
 | `.config/` | Configs no formato do `~/.config`: `kitty/` (terminal Kitty e temas claro/escuro, só distros de desktop), `oxwm/` (`config.lua` do OXWM) e `caelestia/` (a sua config do Caelestia, usada pelo `caelestia-setup.sh`) |
 | `Distro Normal/` | Dotfiles para distros Linux de desktop |
 | `Distro Proot/` | Dotfiles para distros rodando em proot (proot-distro) |
@@ -264,7 +265,7 @@ Opções dos submenus (cada uma vira um argumento ou uma variável de ambiente d
 - **Precisa do bash.** Sem ele (Alpine, por exemplo) o menu avisa e mostra o comando de instalação do gerenciador que achar (`apk add bash`, `apt-get install -y bash`...), para rodar como root; depois é só `bash menu.sh`. Com o bash instalado, `sh menu.sh` já reexecuta sozinho em bash.
 - **Rode como usuário normal.** O `setup.sh`, o `oxwm-setup.sh` e o `caelestia-setup.sh` pedem `sudo` sozinhos; o `nvidia.sh` recusa root. A exceção é o **Backup no live boot** (SystemRescue): lá você já é root, e o `backup-disco.sh` aceita (e, como usuário normal, reexecuta com `sudo` ou `doas`).
 - **Os discos não são escolhidos no menu.** Escolher o disco que será lido ou sobrescrito não cabe numa opção que gira de valor (o nome ficaria cortado em terminal estreito): o `backup-disco.sh` lista os discos com tamanho, **modelo e serial** e pergunta o número, na tela normal. O submenu só traz as opções do comando.
-- **Testes:** `bash tests/menu.test.sh` (scripts de mentira, respostas por arquivo), `bash tests/backup-disco.test.sh`, `bash tests/dotfiles.test.sh`, `bash tests/alarm-rootfs.test.sh`, `bash tests/caelestia.test.sh` e `bash tests/nvidia.test.sh`.
+- **Testes:** `bash tests/menu.test.sh` (scripts de mentira, respostas por arquivo), `bash tests/backup-disco.test.sh`, `bash tests/dotfiles.test.sh`, `bash tests/alarm-rootfs.test.sh`, `bash tests/caelestia.test.sh`, `bash tests/nvidia.test.sh` e `bash tests/oxwm-zig.test.sh`.
 
 ### Rodar sem clonar (`curl | bash`)
 
@@ -546,7 +547,7 @@ Fora do escopo por enquanto: sessão X11 (PRIME sync e `xorg.conf` estão nos pl
 
 ## OXWM
 
-`oxwm-setup.sh` instala a configuração do OXWM, um gerenciador de janelas X11, com os atalhos migrados do Caelestia (Hyprland). Só para Arch e derivadas: precisa de `paru` ou `yay` (o `oxwm-git` vem do AUR). O `.config/oxwm/config.lua` tem que estar **ao lado** do script (como no repo).
+`oxwm-setup.sh` instala o OXWM, um gerenciador de janelas X11, **compilado da fonte**, e a sua configuração, com os atalhos migrados do Caelestia (Hyprland). Funciona em Arch, Debian/Ubuntu, Fedora, openSUSE e Alpine (e derivadas); não usa mais o AUR (`oxwm-git`, `paru`, `yay`). O OXWM ainda não compila com o Zig 0.17.x, então o script instala o **Zig 0.16.0** do tarball oficial. O `.config/oxwm/config.lua` tem que estar **ao lado** do script (como no repo).
 
 ```
 bash oxwm-setup.sh [--startx] [--dm=sddm|lightdm] [--sem-sistema]
@@ -562,9 +563,11 @@ Sem opções, o script pergunta como iniciar o OXWM: `startx`, SDDM, LightDM ou 
 
 O que faz (sem `--sem-sistema`), depois de pedir confirmação:
 
-- Instala os pacotes que faltam (`oxwm-git`, Xorg, `rofi`, `dunst`, `i3lock`, `maim`, `ffmpeg`, `kitty`, `micro`, `thunar`, `btop`, `playerctl`, `brightnessctl`, `ttf-jetbrains-mono-nerd` e outros); os que não existirem são listados, sem travar.
+- Instala os pacotes que faltam (Xorg, `rofi`, `dunst`, `i3lock`, `maim`, `ffmpeg`, `kitty`, `micro`, `thunar`, `btop`, `playerctl`, `brightnessctl`, `ttf-jetbrains-mono-nerd` e outros); os que não existirem são listados, sem travar. No Arch usa o `pacman` (não precisa mais de `paru` nem `yay`).
+- **Zig 0.16.0:** baixa `zig-<arq>-linux-0.16.0.tar.xz` de `ziglang.org`, confere o SHA-256 (fixo no script, do `index.json` oficial; aborta se não bater), extrai em `/usr/local/lib/zig-0.16.0` e cria o link `/usr/local/bin/zig`. Só `x86_64` e `aarch64`. Se o Zig 0.16.0 já estiver nesse caminho, não baixa de novo. O zig dos repositórios da distro (por exemplo o 0.17.x) não é instalado nem usado: o build chama `/usr/local/bin/zig` pelo caminho completo.
+- **OXWM:** instala as dependências de compilação (`git`, `curl`, `tar`, `xz`, `pkg-config` e os pacotes de desenvolvimento do X11, Xft, FreeType, Fontconfig e Xinerama), clona `tonybanters/oxwm` (último commit), compila com `zig build -Doptimize=ReleaseSmall` num prefixo temporário e copia o resultado para `/usr/local`. Se você já tem o `oxwm-git` do AUR instalado, o de `/usr/local/bin` passa na frente no `PATH`; remova o do AUR (`sudo pacman -R oxwm-git`) para não ficar com dois.
 - Cria `/etc/X11/xorg.conf.d/40-flat-accel.conf` (mouse sem aceleração).
-- Cria `/usr/share/xsessions/oxwm.desktop` se o `oxwm-git` não o trouxe (só com `--dm`).
+- Cria `/usr/share/xsessions/oxwm.desktop` se o build do OXWM não o instalou (só com `--dm`).
 
 Sempre, também com `--sem-sistema`: copia o `config.lua` para `~/.config/oxwm/` (o antigo vira `config.lua.bak-<data>`) e cria os scripts `screenshot.sh` (tela cheia ou região, copia para a área de transferência), `record.sh` (grava a tela, com ou sem som do sistema; rode de novo para parar) e `powermenu.sh` (menu de energia no `rofi`) em `~/.config/oxwm/scripts/`. A sessão do Hyprland continua intacta.
 
@@ -646,7 +649,7 @@ Dois scripts em `Termux/`, escritos em zsh e que precisam de `zstd` e `pv` (`pkg
 
 - O `emerge` (Gentoo) ainda não é suportado.
 - O `nvidia.sh` foi testado só com cenários simulados, sem hardware NVIDIA no desenvolvimento; só o Arch tem execução real prevista (Fedora, Ubuntu e Debian ficam em `--dry-run`). Rode `./nvidia.sh install --dry-run` e leia o plano antes de instalar.
-- O `oxwm-setup.sh` só funciona em Arch e derivadas (usa `paru` ou `yay` e o AUR), é para X11 e o `config.lua` espera o wallpaper e o `claude-desktop` do seu usuário.
+- O `oxwm-setup.sh` é para X11, compila o OXWM do último commit do GitHub com o Zig 0.16.0 fixo (se o OXWM passar a exigir outro Zig, o build falha e o script para), e o `config.lua` espera o wallpaper e o `claude-desktop` do seu usuário. Nunca rodou de verdade aqui: o download do Zig e a compilação do OXWM não foram testados (veja o CHANGELOG).
 - O `caelestia-setup.sh` nunca rodou de verdade, e a URL do logo (jsDelivr) nem chegou a ser aberta no desenvolvimento (se o download falhar, o script só avisa) (sem Arch, `paru` nem Hyprland no desenvolvimento): foi testado com `pacman`, `paru` e `caelestia` de mentira, e os dois `.lua` só foram carregados contra uma API `hl` de mentira (o `shell.json` só teve o JSON validado). O `caelestia install` não tem opção documentada para rodar sem perguntas, então o script o deixa interativo. Só Arch e derivadas (fora delas, instale o Caelestia à mão e use `--so-atalhos`).
 - O `backup-disco.sh` foi testado só com `lsblk`, `findmnt`, `ddrescue`, `zstd`, `dd` e `snapper` de mentira (e o `lsblk` e o `findmnt` reais num sistema sem partições, só para conferir a leitura da saída). O `ddrescue`, o `zstd`, o `dd` e o `snapper` de verdade nunca rodaram com ele, nem com um disco real. O guia diz que o `fstrim` zera os blocos livres: isso depende do SSD (nem todo disco devolve zeros para blocos descartados), então o tamanho do backup comprimido não é garantido. Faça primeiro com `--dry-run` e, se der, com um disco pequeno ou uma pendrive.
 - O `Backup-Restore.sh` procura por padrão um nome diferente do que o `Backup_Termux.sh` gera (veja "Backup do Termux").
