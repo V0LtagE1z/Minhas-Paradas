@@ -21,6 +21,8 @@ curl -fsSL https://raw.githubusercontent.com/V0LtagE1z/Minhas-Paradas/<branch>/m
 | `mirrors.sh` | Ranqueia os mirrors de novo, quando você quiser, sem refazer o resto. É só um atalho para `bash setup.sh --mirrors` (veja "Ranquear os mirrors de novo") |
 | `menu.sh` | Menu em tela cheia (TUI) com um menu pai (**Instalação e configuração** e **Backup**): detecta o sistema, mostra só o que funciona nele (ou tudo, com o que não funciona em vermelho fraco), tem submenus de opções (simular, repos, driver...) para o setup, a NVIDIA, o OXWM e o Caelestia, pede "Tem certeza", executa o script e volta ao menu; também reinicia, desliga (não no Termux nem no proot) e fecha o terminal; roda também sem clonar, por `curl ... \| bash`, baixando só o script do item escolhido (veja "Menu") |
 | `backup-disco.sh` | Limpa o sistema, faz o backup bit a bit de um disco inteiro (`ddrescue` + `zstd`, no live boot) e restaura. Interativo, escolhe os discos por número com modelo e serial; é o passo a passo do guia de backup de SSD (veja "Backup de discos") |
+| `criar-tags.sh` | Cria as tags git `vX.Y.Z` que faltam, lendo o `CHANGELOG.md` (a tag vai no commit de merge do PR citado em cada versão). Com `--enviar`, também dá o `git push origin --tags` (veja "Versões e tags") |
+| `tests/criar-tags.test.sh` | Teste do `criar-tags.sh` num repo git temporário com merges falsos e um CHANGELOG de mentira: a tag certa de cada versão (o PR #5 não cai no #50), commit citado, PR ainda não mesclado, `--dry-run`, segunda execução, `--enviar` para um remoto local e clone raso; não usa a rede nem mexe no repo de verdade |
 | `tests/backup-disco.test.sh` | Teste do `backup-disco.sh` com `lsblk`, `findmnt`, `ddrescue`, `zstd`, `dd` e `snapper` de mentira que só registram as chamadas: confere a ordem do guia, as travas (disco montado ou com swap, FAT32, log antigo, setores ruins, destino menor, caminho digitado, ids do snapper) e o `--dry-run`; não toca em nenhum disco |
 | `tests/termux-backup.test.sh` | Teste do `Backup_Termux.sh` e do `Backup-Restore.sh` com `tar` e `zstd` de verdade (e `pv`, se houver) numa árvore de Termux de mentira num diretório temporário: o que entra e o que fica de fora, `.partial` nunca fica, arquitetura, arquivo truncado, escolha do backup, confirmação e `--dry-run`; nada fora do diretório temporário é lido ou escrito |
 | `tests/menu.test.sh` | Teste do `menu.sh` com scripts de mentira, teclas lidas de um arquivo e um `curl` de mentira (rota sem clone); confere também que a caixa fica centrada; não altera o sistema |
@@ -654,8 +656,21 @@ Dois scripts em `Termux/`, em **bash** (o `run_script` do menu usa bash, e um Te
 - **`Backup-Restore.sh [--dry-run] [arquivo.tar.zst]`** restaura em cima de `home` e `usr`. Sem argumento lista os `termux_backup_*.tar.zst` de `Documents` (o mais novo primeiro; Enter escolhe o primeiro) e pergunta qual. Antes de tocar em qualquer coisa ele **confere o arquivo inteiro** (`zstd -t`) e **recusa se a arquitetura do backup for diferente da deste Termux** (um `usr` de outra arquitetura deixaria o Termux sem um binário que rode). Pede confirmação (`s`; Enter ou qualquer outra coisa cancela), extrai e só diz "concluída" se o `tar` terminou sem erro. Backups do script antigo (sem o `termux-backup.info`) restauram, com um aviso de que a arquitetura não pôde ser conferida. `--dry-run` faz as conferências e mostra o comando, sem extrair. Depois de restaurar, feche o Termux à força e abra de novo.
 - Variáveis (para teste ou outra pasta): `BACKUP_DIR` (pasta dos backups), `TERMUX_FILES` e `UNAME_M`.
 
+## Versões e tags
+
+O projeto segue o [Versionamento Semântico](https://semver.org/lang/pt-BR/) e o `CHANGELOG.md` tem uma seção por versão (`## [0.19.1] - 2026-11-30`). Abaixo de 1.0.0, novidade ou mudança de comportamento sobe o MINOR e só correção sobe o PATCH. A data é a do merge na `main`.
+
+Cada PR traz a sua própria seção, com a linha `` Branch `x`, PR #N. `` logo abaixo do título (o número só se sabe depois de abrir a PR, então entra num segundo commit). É essa linha que o `criar-tags.sh` lê. Para lançar:
+
+1. Mescle a PR com **Create a merge commit** (o script procura o commit `Merge pull request #N from ...`).
+2. `git checkout main && git pull`
+3. `bash criar-tags.sh`. Ele cria a tag anotada `vX.Y.Z` de cada versão que ainda não tem, no commit de merge do PR (ou no `` commit `hash` `` citado, se estiver na `main`), e pula as que já existem. `--dry-run` só mostra o que faria; `--enviar` também roda `git push origin --tags`, o que exige login no GitHub (token ou `gh auth login`).
+
+A `0.1.0` não tem tag: é só o ponto de partida do changelog, sem PR nem commit. O script precisa de um clone completo (recusa clone raso) e da branch `main` local.
+
 ## Limitações
 
+- O `criar-tags.sh` só reconhece PR mesclado como merge commit (squash e rebase mudam o título do commit e ele não os acha), e o `--enviar` só foi testado contra um remoto local, não contra o GitHub.
 - O `emerge` (Gentoo) ainda não é suportado.
 - O `nvidia.sh` foi testado só com cenários simulados, sem hardware NVIDIA no desenvolvimento; só o Arch tem execução real prevista (Fedora, Ubuntu e Debian ficam em `--dry-run`). Rode `./nvidia.sh install --dry-run` e leia o plano antes de instalar.
 - O `oxwm-setup.sh` é para X11, compila um commit fixo do OXWM com o Zig 0.16.0 fixo (as atualizações do OXWM só entram quando você troca `OXWM_COMMIT`; se um commit novo exigir outro Zig, o build falha e o script para), e o `config.lua` espera o wallpaper e o `claude-desktop` do seu usuário. Nunca rodou de verdade aqui: o download do Zig e a compilação do OXWM não foram testados (veja o CHANGELOG).
