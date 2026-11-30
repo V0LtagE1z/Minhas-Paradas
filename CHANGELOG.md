@@ -2,6 +2,25 @@
 
 Mudanças notáveis do `setup.sh` e do repositório. Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); o projeto não usa versões, então as entradas são por data.
 
+## Não lançado (branch `oxwm-zig-tarball`, a partir da `main`)
+
+### 2026-11-30
+
+#### Alterado
+
+- **`oxwm-setup.sh`: o OXWM sai sempre da fonte, com o Zig 0.16.0 do tarball oficial; a instalação pelo AUR (`oxwm-git`) foi removida.** O OXWM ainda não suporta o Zig 0.17.1 (só o 0.16.0). Em todas as distros (Arch, Debian/Ubuntu, Fedora, openSUSE e Alpine, inclusive o Arch, que antes usava o AUR) o script agora: instala as dependências de compilação; baixa `zig-<arq>-linux-0.16.0.tar.xz` de `ziglang.org`, confere o SHA-256 (fixo no script: `70e49664...` para x86_64 e `ea4b09bf...` para aarch64, do `index.json` oficial) e aborta se não bater; instala em `/usr/local/lib/zig-0.16.0` com o link `/usr/local/bin/zig`; baixa o OXWM **no commit fixado** (`OXWM_COMMIT`, `301f68a`, OXWM 0.13.0, que declara `minimum_zig_version = "0.16.0"`; `git init` + `git fetch --depth 1 <hash>` + `checkout`, em vez de clonar o HEAD), compila com `zig build -Doptimize=ReleaseSmall` num prefixo temporário e copia para `/usr/local`; só então instala os dotfiles e as opções (startx, gerenciador de login), como antes. O build chama `/usr/local/bin/zig` pelo caminho completo, então um zig de outra versão no `PATH` (o 0.17.x dos repos) não atrapalha. Se o Zig 0.16.0 já estiver instalado, não baixa de novo.
+- **`pacman` no lugar de `paru`/`yay` no Arch:** sem o AUR o script não precisa mais de helper; os pacotes da lista (rofi, clipmenu, xcolor, pwvucontrol etc.) são lidos como dos repositórios oficiais. Um que só exista no AUR agora aparece em "Pacotes não encontrados" em vez de ser instalado.
+- **Sem o zig dos repositórios da distro** (antes entrava na lista de pacotes fora do Arch).
+- Dependências novas de compilação: `curl`, `tar` e `xz` (para o tarball), além das que já existiam; no Arch: `git curl tar xz pkgconf libx11 libxft freetype2 fontconfig libxinerama`.
+- O instalador aceita `OS_RELEASE_FILE`, `UNAME_M` (os mesmos nomes do `setup.sh`) e `OXWM_PREFIX` (padrão `/usr/local`); os três existem para o teste.
+- README: seção "OXWM", limitações e tabela de testes.
+
+#### Adicionado
+
+- **`oxwm-setup.sh`: aviso de atualização do OXWM antes de instalar qualquer coisa.** Como o commit é fixo, novidades do OXWM não entram sozinhas. Antes do plano e do "Continuar?", o script consulta o HEAD do OXWM com `git ls-remote` (só leitura, 20 s no máximo); se for diferente do fixado, mostra os dois hashes e o link de comparação do GitHub e continua com o fixado (responda `N` para parar). Sem `git` ou sem rede, só avisa que não checou. Para atualizar, troque `OXWM_COMMIT`.
+- **`tests/oxwm-zig.test.sh`:** `--dry-run` nas cinco famílias (URL, SHA-256, ordem dos passos, nada de `oxwm-git`/`paru`/`yay`, zig não entra na lista de pacotes), `aarch64` e uma arquitetura sem tarball (sai com 1); e uma execução de verdade com `curl`, `sudo`, `git` e `pacman` de mentira numa pasta temporária (instala o zig, compila com o caminho completo mesmo com um zig 0.17.1 de mentira no `PATH`, copia o `oxwm` e o `config.lua`, não baixa de novo, aborta e apaga a pasta temporária com SHA-256 errado). Cobre também o commit fixado (`fetch` do hash, não `clone` do HEAD), o aviso (com atualização, sem atualização e com a consulta falhando) e que o aviso sai antes de qualquer instalação. Sete mutantes (build com o zig do `PATH`, sem conferir o SHA, `oxwm-git` de volta, sem o aviso, aviso depois do plano, aviso que nunca sai, HEAD no lugar do commit fixado) derrubam o teste.
+- **Testado:** `bash -n`; `tests/oxwm-zig.test.sh`; `tests/dotfiles.test.sh`. **Não testado:** o download real do tarball (o `ziglang.org` não responde daqui, 403 do proxy), o SHA-256 do `aarch64` (lido do `index.json` por uma ferramenta de leitura de páginas, sem baixar o arquivo; o do x86_64 bate com o que você mandou), a extração do tarball real (a estrutura `zig-<arq>-linux-0.16.0/` vem do nome da URL), a compilação do OXWM de verdade com o Zig 0.16.0 (só li o `build.zig.zon` do commit fixado: `minimum_zig_version = "0.16.0"`; isso não prova que compila), o ramo "sem git" do aviso (só o `ls-remote` real, que respondeu o mesmo hash do fixado), Arch, Debian, Fedora, openSUSE e Alpine reais. `shellcheck` não está instalado aqui, e `tests/menu.test.sh` já falhava 23 verificações na `main` neste ambiente (as mesmas com e sem esta branch).
+
 ## Não lançado (branch `termux-backup-menu`, a partir da `menu-backup-discos`)
 
 Empilhada sobre a `menu-backup-discos` (PR #34, ainda não mesclada): ela traz o menu pai Instalação | Backup em que esta branch se apoia. Mesclar a #34 primeiro.
