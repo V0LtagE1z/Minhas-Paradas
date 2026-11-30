@@ -8,7 +8,7 @@ Meus dotfiles de terminal em um script que monta tudo em uma máquina nova, seja
 ```
 curl -fsSL https://raw.githubusercontent.com/V0LtagE1z/Minhas-Paradas/main/menu.sh | bash
 ```
-### Uso rápido para outras branchs
+### Uso rápido para outras branches
 ```
 curl -fsSL https://raw.githubusercontent.com/V0LtagE1z/Minhas-Paradas/<branch>/menu.sh | MENU_REF=<branch> bash
 ```
