@@ -4,7 +4,7 @@ Mudanças notáveis do `setup.sh` e do repositório. Formato inspirado em [Keep 
 
 ## [0.20.0] - 2026-11-30
 
-Branch `criar-tags`.
+Branch `criar-tags`, PR #39.
 
 ### Adicionado
 
