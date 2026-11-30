@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Instalador da config OXWM (migrada do Caelestia).
 # Rode a partir do repo (a config fica em .config/oxwm/config.lua, ao lado deste arquivo): bash oxwm-setup.sh
-# O oxwm é compilado da fonte, em qualquer distro, com o Zig 0.16.0 do tarball oficial (nada de AUR nem de zig dos repos).
+# O oxwm é compilado da fonte, num commit fixado, em qualquer distro, com o Zig 0.16.0 do tarball oficial (nada de AUR nem de zig dos repos).
 set -euo pipefail
 
 usage() {
@@ -156,6 +156,33 @@ PREFIX_OXWM="${OXWM_PREFIX:-/usr/local}"   # onde o Zig e o oxwm são instalados
 ZIG_DIR=$PREFIX_OXWM/lib/zig-$ZIG_VER
 ZIG=$PREFIX_OXWM/bin/zig
 
+# OXWM fixo num commit: o script só instala esse commit, e as novidades do OXWM não entram sozinhas (veja
+# check_oxwm_update). Este é o HEAD de 13/nov/2026 (OXWM 0.13.0, minimum_zig_version = "0.16.0"). Para atualizar, troque o hash.
+OXWM_URL=https://github.com/tonybanters/oxwm
+OXWM_COMMIT=301f68af404c2c0701f88e68bf520d38e2e14745
+
+# Avisa, antes de instalar qualquer coisa, se o OXWM tem commits depois do fixado. Só lê o HEAD do GitHub; não instala nada.
+# shortcut: sem git a checagem é pulada (com aviso), em vez de baixar o git só para isso; uma consulta que falha também só avisa
+check_oxwm_update() {
+    local remote="" t=()
+    if ! command -v git >/dev/null 2>&1; then
+        echo "Aviso: sem git, não deu para checar se o OXWM tem atualização (fixado em ${OXWM_COMMIT:0:7})."
+        return 0
+    fi
+    command -v timeout >/dev/null 2>&1 && t=(timeout 20)
+    remote="$(GIT_TERMINAL_PROMPT=0 ${t[@]+"${t[@]}"} git ls-remote "$OXWM_URL" HEAD 2>/dev/null | cut -f1)" || true
+    if [ -z "$remote" ]; then
+        echo "Aviso: não consegui consultar o OXWM no GitHub para ver se há atualização (fixado em ${OXWM_COMMIT:0:7})."
+    elif [ "$remote" != "$OXWM_COMMIT" ]; then
+        echo
+        echo "ATENÇÃO: o OXWM tem commits novos que este script não instala."
+        echo "  fixado no script: ${OXWM_COMMIT:0:7}"
+        echo "  último no GitHub: ${remote:0:7}  (mudanças: $OXWM_URL/compare/${OXWM_COMMIT:0:7}...${remote:0:7})"
+        echo "O script vai compilar o commit fixado com o Zig $ZIG_VER; o novo pode exigir outro Zig. Para usar o novo,"
+        echo "troque OXWM_COMMIT no começo do oxwm-setup.sh depois de conferir que ele compila."
+    fi
+}
+
 # $1 = pasta de trabalho temporária.
 install_zig() {
     local arch sha name m="${UNAME_M:-$(uname -m)}"
@@ -204,7 +231,9 @@ build_oxwm() {
         trap 'rm -rf "$WORK"' EXIT
     fi
     install_zig "$WORK"
-    run git clone --depth 1 https://github.com/tonybanters/oxwm "$WORK/oxwm"
+    run git init -q "$WORK/oxwm"
+    run git -C "$WORK/oxwm" fetch -q --depth 1 "$OXWM_URL" "$OXWM_COMMIT"
+    run git -C "$WORK/oxwm" checkout -q FETCH_HEAD
     run bash -c 'cd "$1" && "$3" build -Doptimize=ReleaseSmall --prefix "$2"' _ "$WORK/oxwm" "$WORK/out" "$ZIG"
     run sudo mkdir -p "$PREFIX_OXWM"
     run sudo cp -a "$WORK/out/." "$PREFIX_OXWM/"
@@ -259,11 +288,12 @@ esac
 
 # ------------------------------------------------------------------ sistema
 if [ "$SKIP_SYS" -eq 0 ]; then
+    check_oxwm_update
     echo
     echo "Vou fazer o seguinte:"
     echo "  - instalar (com o gerenciador de pacotes da distro) os pacotes que ainda faltam"
     echo "  - baixar o Zig $ZIG_VER (tarball oficial, conferido por SHA-256) e instalar em $PREFIX_OXWM"
-    echo "  - compilar o oxwm com esse Zig e instalar em $PREFIX_OXWM"
+    echo "  - compilar o oxwm (commit fixado ${OXWM_COMMIT:0:7}) com esse Zig e instalar em $PREFIX_OXWM"
     echo "  - criar /etc/X11/xorg.conf.d/40-flat-accel.conf (mouse sem aceleração)"
     if [ "$want_startx" -eq 1 ]; then echo "  - criar ~/.xinitrc (iniciar com startx)"; fi
     if [ -n "$dm" ]; then echo "  - instalar e habilitar o $dm (vale a partir do próximo boot)"; fi
