@@ -2,6 +2,24 @@
 
 Mudanças notáveis do `setup.sh` e do repositório. Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Abaixo de 1.0.0 vale o item 4 do SemVer: novidades e mudanças de comportamento sobem o MINOR (`0.Y.0`) e só correções sobem o PATCH (`0.Y.Z`); a 1.0.0 fica para quando as opções, as variáveis de ambiente e o menu forem declarados estáveis. A data de cada versão é a do merge na `main`.
 
+## [0.20.0] - 2026-11-30
+
+Branch `criar-tags`.
+
+### Adicionado
+
+- **`criar-tags.sh`: cria as tags git `vX.Y.Z` que faltam, lendo o `CHANGELOG.md`.** Para cada `## [X.Y.Z]`, pega o `PR #N` (ou o `` commit `hash` ``) da primeira linha abaixo do título e cria a tag anotada no commit de merge desse PR na `main` (ou no commit citado, desde que esteja na `main`). Pula as tags que já existem (rodar de novo não muda nada), ignora versão sem PR nem commit (a `0.1.0`) e avisa, saindo com 1, se o PR ainda não foi mesclado. `--dry-run` mostra o que faria; `--enviar` roda `git push origin --tags` no fim. Recusa clone raso e opção desconhecida. A convenção que ele exige: cada PR traz a sua seção de versão, com a linha `` Branch `x`, PR #N. `` logo abaixo do título.
+- **`tests/criar-tags.test.sh`:** repo git temporário com merges falsos e um CHANGELOG de mentira. Cobre a tag certa de cada versão (o PR #5 não cai no #50), o commit citado, um commit fora da `main`, a versão sem PR, o PR ainda não mesclado, `--dry-run`, a segunda execução, a tag anotada, `--enviar` para um remoto local, o clone raso e a opção inválida. Conferido por mutação: seis defeitos inseridos de propósito (busca sem ` from `, sem checar a `main`, sem checar clone raso, tag leve, saída sempre 0 e `--enviar` que não envia) derrubam o teste.
+
+### Alterado
+
+- README: linhas do `criar-tags.sh` e do teste na tabela de arquivos, seção "Versões e tags" e uma limitação.
+
+### Testado e não testado
+
+- **Testado:** `bash -n`; `tests/criar-tags.test.sh`; e o script no repo de verdade: apaguei as 23 tags locais (`v0.2.0` a `v0.19.1`) e ele as recriou, com os hashes iguais, um a um, aos da lista que eu já tinha conferido pelo assunto de cada merge; a segunda execução não mudou nada.
+- **Não testado:** o `--enviar` contra o GitHub de verdade (o proxy do ambiente de desenvolvimento nega o push de tags, 403; só foi testado com um remoto local), PR mesclado por squash ou rebase (não é reconhecido) e o login no GitHub.
+
 ## [0.19.1] - 2026-11-30
 
 Branch `changelog-semver`, PR #38. Só documentação, por isso PATCH.
