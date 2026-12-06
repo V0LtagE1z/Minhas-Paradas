@@ -166,7 +166,7 @@ No Gentoo o `setup.sh` **não roda o `emerge`**: USE flags, keywords e o `world`
 
 Não cria usuário, não gera locales, não mexe em sudo, GRUB, Plymouth nem mirrors; `--mirrors` e `--reverter-temas` são recusados. **Rode como usuário normal** (como root o script recusa). O shell não é trocado: no fim ele mostra `chsh -s $(command -v zsh)`.
 
-`bash setup.sh --dry-run` mostra a lista e tudo o que seria aplicado; `bash setup.sh --dotfiles` aplica só os dotfiles. Um pacote novo em `PACKAGES` só entra na lista se tiver uma linha em `GENTOO_ATOM`, no começo do `setup.sh` (senão o script avisa). **Validação:** testado só com `--dry-run` e com um `emerge` de mentira (`tests/gentoo.test.sh`); os atoms foram escritos de memória e não foram conferidos num Gentoo de verdade, então rode `emerge -pv` na lista antes de confiar.
+`bash setup.sh --dry-run` mostra a lista e tudo o que seria aplicado; `bash setup.sh --dotfiles` aplica só os dotfiles. Um pacote novo em `PACKAGES` só entra na lista se tiver uma linha em `GENTOO_ATOM`, no começo do `setup.sh` (senão o script avisa). **Validação:** testado com `--dry-run`, com um `emerge` de mentira (`tests/gentoo.test.sh`) e **num Gentoo de verdade (OpenRC), como usuário normal**: reconheceu o `emerge`, imprimiu a lista, clonou oh-my-zsh, powerlevel10k e os plugins, copiou os dotfiles, o `kitty.conf` e os wallpapers, definiu o `EDITOR` e baixou as 4 fontes MesloLGS NF. **Não testado:** o `emerge` de verdade com a lista (os atoms foram escritos de memória: rode `emerge -pv` nela antes de confiar), o Gentoo com systemd (o caminho do Gentoo não olha o init, mas não foi rodado lá), o aviso de falta de `git`/`curl` e a recusa de root num Gentoo real (só no teste automático).
 
 ## Usuário gustavo (distros de desktop)
 

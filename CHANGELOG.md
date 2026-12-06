@@ -21,8 +21,8 @@ Branch `gentoo-lista-pacotes` (PR a abrir; troque esta linha por `Branch ..., PR
 
 ### Testado e não testado
 
-- **Testado:** `bash -n`; `tests/gentoo.test.sh`; `--dry-run` com um `emerge` de mentira.
-- **Não testado:** num Gentoo de verdade. Os atoms (`app-shells/zsh`, `dev-vcs/git`, `net-misc/curl`, `app-misc/fastfetch`, `app-editors/micro`, `app-shells/fzf`, `app-shells/zoxide`, `x11-terms/kitty`, `media-libs/fontconfig`) foram escritos de memória: rode `emerge -pv` na lista. Não confere se o atom existe na sua árvore nem se já está instalado (`--noreplace` cuida do segundo).
+- **Testado:** `bash -n`; `tests/gentoo.test.sh`; `--dry-run` com um `emerge` de mentira; e **num Gentoo de verdade (OpenRC), rodando o `setup.sh` como usuário normal**: reconheceu o `emerge`, imprimiu a lista de atoms, clonou oh-my-zsh, powerlevel10k e os três plugins, copiou `.zshrc`, `.p10k.zsh`, `.p10k-ascii.zsh` e `kitty.conf`, copiou o wallpaper para `Imagens/Wallpapers`, definiu `EDITOR`/`VISUAL=micro` e baixou as 4 fontes MesloLGS NF (`fc-match` e `eselect fontconfig` confirmaram a fonte). Esse teste achou o falso aviso do `fc-list` descrito em "Corrigido".
+- **Não testado:** o `emerge` de verdade com a lista: os atoms (`app-shells/zsh`, `dev-vcs/git`, `net-misc/curl`, `app-misc/fastfetch`, `app-editors/micro`, `app-shells/fzf`, `app-shells/zoxide`, `x11-terms/kitty`, `media-libs/fontconfig`) foram escritos de memória: rode `emerge -pv` na lista. O script não confere se o atom existe na sua árvore nem se já está instalado (`--noreplace` cuida do segundo). Também não foram rodados num Gentoo real: o caminho com systemd (o código não olha o init), o aviso de falta de `git`/`curl`, a recusa de root e a correção do `fc-list` (testada só em laboratório: `pipefail` com `grep -q` devolve 141, sem o `-q` acha).
 
 ## [0.20.0] - 2026-11-30
 
