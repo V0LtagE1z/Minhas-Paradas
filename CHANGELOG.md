@@ -2,6 +2,20 @@
 
 Mudanças notáveis do `setup.sh` e do repositório. Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Abaixo de 1.0.0 vale o item 4 do SemVer: novidades e mudanças de comportamento sobem o MINOR (`0.Y.0`) e só correções sobem o PATCH (`0.Y.Z`); a 1.0.0 fica para quando as opções, as variáveis de ambiente e o menu forem declarados estáveis. A data de cada versão é a do merge na `main`.
 
+## [0.21.1] - não mesclada
+
+Branch `gentoo-emerge-avn`, PR a abrir.
+
+### Alterado
+
+- **Gentoo: o comando impresso agora é `emerge -avn <atoms>`** (era `emerge --ask --noreplace <atoms>`): as mesmas opções em forma curta (`-a` pergunta antes, `-n` = `--noreplace`, pula o que já está instalado) mais o `-v`, que mostra versões e USE flags antes de você confirmar. Só muda o texto impresso: o script continua sem rodar o `emerge`.
+- README: o comando e uma frase explicando `-a`, `-v` e `-n`; `tests/gentoo.test.sh` confere a nova linha.
+
+### Testado e não testado
+
+- **Testado:** `bash -n`; `tests/gentoo.test.sh`, e voltar a opção antiga no script derruba o teste.
+- **Não testado:** o `emerge -avn` com a lista num Gentoo de verdade (as três opções são padrão do `emerge`, mas os atoms continuam sem ter sido rodados).
+
 ## [0.21.0] - não mesclada
 
 Branch `gentoo-lista-pacotes`, PR #40.

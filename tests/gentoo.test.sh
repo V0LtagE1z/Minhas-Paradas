@@ -26,7 +26,7 @@ hasnt() { ! grep -qF -- "$1" <<<"$out" || { echo "FALHOU: não devia ter \"$1\""
 run --dry-run
 [[ $rc == 0 ]] || { echo "FALHOU: --dry-run saiu com $rc"; fail=1; }
 has 'Gerenciador detectado: emerge'
-has 'emerge --ask --noreplace app-shells/zsh dev-vcs/git net-misc/curl app-misc/fastfetch app-editors/micro app-shells/fzf app-shells/zoxide x11-terms/kitty media-libs/fontconfig'
+has 'emerge -avn app-shells/zsh dev-vcs/git net-misc/curl app-misc/fastfetch app-editors/micro app-shells/fzf app-shells/zoxide x11-terms/kitty media-libs/fontconfig'
 has 'oh-my-zsh, powerlevel10k e plugins prontos'
 has 'Aplicando dotfiles de: Distro Normal/'
 hasnt 'sudo não encontrado'; hasnt 'useradd'; hasnt 'grub'
@@ -36,7 +36,7 @@ if [[ $EUID -ne 0 || ${#U[@]} -gt 0 ]]; then
   run
   [[ $rc == 0 ]] || { echo "FALHOU: sem git/curl saiu com $rc"; fail=1; }
   has 'falta git curl'
-  has 'emerge --ask --noreplace'
+  has 'emerge -avn'
   [[ -z $(ls -A "$tmp/home") ]] || { echo "FALHOU: escreveu no HOME sem git/curl: $(ls -A "$tmp/home")"; fail=1; }
 else
   echo "(pulei a fase real: como root e sem setpriv o script recusa de propósito)"
