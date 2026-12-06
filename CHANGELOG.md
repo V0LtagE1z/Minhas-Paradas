@@ -4,7 +4,7 @@ Mudanças notáveis do `setup.sh` e do repositório. Formato inspirado em [Keep 
 
 ## [0.21.0] - não mesclada
 
-Branch `gentoo-lista-pacotes` (PR a abrir; troque esta linha por `Branch ..., PR #N.` para o `criar-tags.sh` achar).
+Branch `gentoo-lista-pacotes`, PR #40.
 
 ### Adicionado
 
