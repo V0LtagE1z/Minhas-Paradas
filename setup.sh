@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # setup.sh — pós-instalação: usuário + zsh + oh-my-zsh + powerlevel10k + dotfiles do repo Minhas-Paradas.
 # Suporta: Termux (pkg), Debian/Ubuntu (apt), Fedora (dnf), openSUSE (zypper), Arch/CachyOS (pacman + paru),
-# Alpine e postmarketOS (apk; musl, geralmente com OpenRC)
+# Alpine e postmarketOS (apk; musl, geralmente com OpenRC); Gentoo (emerge): só lista os pacotes, sem instalar
 # e essas mesmas distros rodando dentro de proot (proot-distro): lá o script roda como root,
 # sem paru, Kitty nem fontes (a fonte é a do próprio Termux); o sudo é instalado, mas só funciona se o proot honrar o setuid.
 #
@@ -158,6 +158,10 @@ PACKAGES=(zsh git curl fastfetch micro fzf zoxide)
 # Pacotes só para distros de desktop (ignorados no Termux).
 # fontconfig garante o fc-cache/fc-list usados na instalação das fontes.
 DESKTOP_PACKAGES=(kitty fontconfig)
+
+# Gentoo (emerge): o script não instala nada, só lista estes atoms. Pacote novo em PACKAGES precisa de uma linha aqui.
+declare -A GENTOO_ATOM=([zsh]=app-shells/zsh [git]=dev-vcs/git [curl]=net-misc/curl [fastfetch]=app-misc/fastfetch
+  [micro]=app-editors/micro [fzf]=app-shells/fzf [zoxide]=app-shells/zoxide [kitty]=x11-terms/kitty [fontconfig]=media-libs/fontconfig)
 
 # Termux: primeiro o mirror mais rápido e "pkg update" + "pkg upgrade" (antes de qualquer outra coisa),
 # depois os repositórios adicionais e por fim os pacotes extras.
@@ -523,6 +527,8 @@ detect_pm() {
   # apk por último: Alpine e postmarketOS não têm nenhum dos outros. A decisão de aceitar ou recusar a
   # distro (Wolfi, Chimera...) vem depois, em apk_support_check, quando libc e init já foram detectados.
   elif command -v apk >/dev/null;     then PM=apk
+  # Gentoo: não instalamos pacotes (gentoo_phase só os lista), então não precisa de sudo.
+  elif command -v emerge >/dev/null;  then PM=emerge; SUDO=""
   else die "Gerenciador de pacotes não suportado."
   fi
 
@@ -2807,6 +2813,35 @@ revert_minecraft_themes() {
   log "Temas Minecraft revertidos."
 }
 
+# ─── Gentoo (emerge) ──────────────────────────────────────────────────────────
+# O script não roda o emerge (USE flags, keywords e world são decisão sua): lista os atoms e aplica só a parte
+# do usuário (oh-my-zsh, powerlevel10k, plugins, dotfiles, wallpapers, fontes). Sem criar usuário, locale, sudo nem bootloader.
+# shortcut: não confere se o atom existe na sua árvore nem se já está instalado; rode "emerge -pv" na lista para ver.
+gentoo_phase() {
+  ((MIRRORS_ONLY || REVERT_MC)) && die "--mirrors e --reverter-temas não se aplicam ao Gentoo."
+  [[ $EUID -ne 0 ]] || ((DRY_RUN)) || die "No Gentoo rode como usuário normal: o script só lista os pacotes e aplica o setup no seu HOME."
+  local p t atoms=() missing=()
+  local -a list=("${PACKAGES[@]}")
+  has_linux_gui && list+=("${DESKTOP_PACKAGES[@]}")
+  for p in "${list[@]}"; do
+    if [[ -n ${GENTOO_ATOM[$p]:-} ]]; then atoms+=("${GENTOO_ATOM[$p]}")
+    else warn "sem atom do Gentoo para '$p' (acrescente em GENTOO_ATOM)"; fi
+  done
+  log "Gentoo: o script não roda o emerge. Instale como root:"
+  printf '\n  emerge --ask --noreplace %s\n\n' "${atoms[*]}"
+  for t in git curl; do command -v "$t" >/dev/null 2>&1 || missing+=("$t"); done
+  if ((${#missing[@]} && ! DRY_RUN)); then
+    warn "falta ${missing[*]}: instale os pacotes acima e rode o script de novo (nada foi aplicado)"
+    return 0
+  fi
+  run_user_steps
+  echo
+  print_failed
+  ((DRY_RUN)) && log "Simulação concluída: nada foi alterado."
+  hint_p10k
+  finish_session "Pronto. Se o zsh ainda não for o seu shell: chsh -s \$(command -v zsh). Depois abra um novo terminal."
+}
+
 # ─── Execução ─────────────────────────────────────────────────────────────────
 main() {
   parse_args "$@"
@@ -2841,6 +2876,8 @@ main() {
     if ((DOTFILES_ONLY)); then hint_p10k; fi
     return 0
   fi
+
+  if [[ $PM == emerge ]]; then gentoo_phase; return 0; fi
 
   # Fase 2 (interna): chamada pelo próprio script, já como o novo usuário (desktop ou proot).
   if ((USER_PHASE)); then
