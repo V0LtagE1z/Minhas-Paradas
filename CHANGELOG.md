@@ -4,7 +4,7 @@ Mudanças notáveis do `setup.sh` e do repositório. Formato inspirado em [Keep 
 
 ## [0.21.1] - não mesclada
 
-Branch `gentoo-emerge-avn`, PR a abrir.
+Branch `gentoo-emerge-avn`, PR #41.
 
 ### Alterado
 
