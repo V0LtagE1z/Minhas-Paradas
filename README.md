@@ -29,6 +29,7 @@ curl -fsSL https://raw.githubusercontent.com/V0LtagE1z/Minhas-Paradas/<branch>/m
 | `tests/caelestia.test.sh` | Teste do `caelestia-setup.sh` com `pacman`, `paru` e `caelestia` de mentira num `HOME` temporário (ordem das chamadas, backup, `--so-atalhos`, erros) e dos dois `.lua`, carregados com o `lupa` (Python) contra uma API `hl` de mentira; não instala nada |
 | `tests/alarm-rootfs.test.sh` | Teste da instalação do Arch no `proot-distro` (Termux) com um GnuPG de verdade e chaves de teste: só instala o rootfs do Arch Linux ARM com assinatura válida da chave fixada; recusa arquivo adulterado, assinatura de outra chave, chave expirada, `.sig` ausente e keyserver fora do ar; confere também x86_64, arquitetura sem suporte, `--dry-run` e a limpeza do download. O keyserver, o `curl` e o `proot-distro` são de mentira; não usa a rede |
 | `tests/dotfiles.test.sh` | Teste do `setup.sh --dotfiles` e `--wallpapers` com um `curl` de mentira que serve os arquivos desta pasta: confere as URLs, o que é baixado, o backup `.bak`, a pasta dos wallpapers (Imagens ou Pictures) e os erros; roda num `HOME` temporário |
+| `tests/gentoo.test.sh` | Teste do suporte ao Gentoo no `setup.sh`, com um `emerge` de mentira e um `PATH` sem `apt-get`, `dnf`, `zypper`, `pacman`, `apk`, `git` e `curl`: a lista de atoms do `--dry-run`, o aviso e o HOME intacto quando falta `git`/`curl`, a recusa de rodar como root e de `--mirrors`/`--reverter-temas`, e a mensagem antiga sem `emerge`; não instala nada |
 | `tests/oxwm-zig.test.sh` | Teste do `oxwm-setup.sh`: `--dry-run` em cada família de distro e arquitetura (URL e SHA-256 do tarball, commit fixado do OXWM, aviso de atualização antes de qualquer instalação, ordem dos passos, nada de AUR) e execução de verdade com `curl`, `sudo`, `git` e `pacman` de mentira numa pasta temporária (`OXWM_PREFIX`; o `git` de mentira também responde ao `ls-remote`): instala o Zig, compila com o caminho completo mesmo com outro `zig` no `PATH`, não baixa de novo e aborta com SHA-256 errado; não usa a rede nem escreve fora da pasta temporária |
 | `tests/nvidia.test.sh` | Teste do `nvidia.sh` carregado com `source` e os ganchos `NVSH_*` numa pasta temporária: mesclagem dos parâmetros do kernel, edição do GRUB e do Limine em `--dry-run`, a recusa do `--proprietary` no Arch, a mensagem de cancelamento, o shebang/bit de execução e a leitura de um `/boot` 700 (com `sudo` de mentira); não instala nada e não lê o `/boot` de verdade |
 | `nvidia.sh` | Detecta a GPU NVIDIA e instala o driver (open ou legado 580xx; proprietário só fora do Arch), com modeset, initramfs e PRIME. É independente do `setup.sh` (veja "nvidia.sh") |
@@ -107,8 +108,9 @@ bash setup.sh --help                   # lista todas as opções (veja "Opções
 | `zypper` | openSUSE (Tumbleweed testado) | O `micro` se chama `micro-editor` lá (o script troca o nome). Os códigos de saída 102, 103 e 106 do `zypper` (reinício recomendado, repositório ignorado) contam como sucesso; o 104 (pacote não encontrado) é falha. Locales via `glibc-locale` |
 | `pacman` | Arch, CachyOS, EndeavourOS e derivadas, Arch Linux ARM | `paru` instalado pelo script; mirrors, `pacman.conf` e repositórios do CachyOS (veja "O que o script faz") |
 | `apk` | Alpine e postmarketOS (musl) | Veja "Alpine e postmarketOS (apk)" |
+| `emerge` | Gentoo | O script **não instala pacotes**: imprime o comando `emerge --ask --noreplace ...` com os atoms e aplica só a parte do usuário. Veja "Gentoo (emerge)" |
 
-O `emerge` (Gentoo) não é suportado. Os ambientes que mudam o comportamento do script são o Termux, o proot (qualquer distro), o WSL e a distro de desktop comum, descritos nas seções abaixo.
+Os ambientes que mudam o comportamento do script são o Termux, o proot (qualquer distro), o WSL e a distro de desktop comum, descritos nas seções abaixo.
 
 ### Opções e variáveis
 
@@ -153,6 +155,18 @@ Variáveis de ambiente (valor padrão em negrito, quando existe):
 | `SKIP_APK_REPOS=1`, `FORCE_APK=1`, `FORCE_LIBC`, `FORCE_INIT` | Alpine: não habilitar o `community`; aceitar `apk` em Wolfi/Chimera; trocar a detecção de libc e de init |
 
 Outras variáveis (`OS_RELEASE_FILE`, `PACMAN_CONF`, `ROOT_PREFIX`, `KERNEL_RELEASE`, `APK_REPOS_FILE`...) só servem para testar o script contra arquivos de exemplo.
+
+## Gentoo (emerge)
+
+No Gentoo o `setup.sh` **não roda o `emerge`**: USE flags, keywords e o `world` são decisão sua. Ele só:
+
+1. Lista os pacotes que faltam como um comando pronto para colar, como root. Com Kitty (distro de desktop, fora do WSL), a lista é:
+   `emerge --ask --noreplace app-shells/zsh dev-vcs/git net-misc/curl app-misc/fastfetch app-editors/micro app-shells/fzf app-shells/zoxide x11-terms/kitty media-libs/fontconfig`
+2. Se `git` e `curl` já existem, aplica a parte do usuário no seu `HOME`: oh-my-zsh, powerlevel10k, plugins, os dotfiles de "Distro Normal" (com backup `.bak`), o `kitty.conf`, os wallpapers, o `EDITOR=micro` e as fontes MesloLGS NF. Se faltam, avisa e não aplica nada: instale os pacotes e rode de novo.
+
+Não cria usuário, não gera locales, não mexe em sudo, GRUB, Plymouth nem mirrors; `--mirrors` e `--reverter-temas` são recusados. **Rode como usuário normal** (como root o script recusa). O shell não é trocado: no fim ele mostra `chsh -s $(command -v zsh)`.
+
+`bash setup.sh --dry-run` mostra a lista e tudo o que seria aplicado; `bash setup.sh --dotfiles` aplica só os dotfiles. Um pacote novo em `PACKAGES` só entra na lista se tiver uma linha em `GENTOO_ATOM`, no começo do `setup.sh` (senão o script avisa). **Validação:** testado com `--dry-run`, com um `emerge` de mentira (`tests/gentoo.test.sh`) e **num Gentoo de verdade (OpenRC), como usuário normal**: reconheceu o `emerge`, imprimiu a lista, clonou oh-my-zsh, powerlevel10k e os plugins, copiou os dotfiles, o `kitty.conf` e os wallpapers, definiu o `EDITOR` e baixou as 4 fontes MesloLGS NF. **Não testado:** o `emerge` de verdade com a lista (os atoms foram escritos de memória: rode `emerge -pv` nela antes de confiar), o Gentoo com systemd (o caminho do Gentoo não olha o init, mas não foi rodado lá), o aviso de falta de `git`/`curl` e a recusa de root num Gentoo real (só no teste automático).
 
 ## Usuário gustavo (distros de desktop)
 
@@ -275,7 +289,7 @@ Opções dos submenus (cada uma vira um argumento ou uma variável de ambiente d
 - **Precisa do bash.** Sem ele (Alpine, por exemplo) o menu avisa e mostra o comando de instalação do gerenciador que achar (`apk add bash`, `apt-get install -y bash`...), para rodar como root; depois é só `bash menu.sh`. Com o bash instalado, `sh menu.sh` já reexecuta sozinho em bash.
 - **Rode como usuário normal.** O `setup.sh`, o `oxwm-setup.sh` e o `caelestia-setup.sh` pedem `sudo` sozinhos; o `nvidia.sh` recusa root. A exceção é o **Backup no live boot** (SystemRescue): lá você já é root, e o `backup-disco.sh` aceita (e, como usuário normal, reexecuta com `sudo` ou `doas`).
 - **Os discos não são escolhidos no menu.** Escolher o disco que será lido ou sobrescrito não cabe numa opção que gira de valor (o nome ficaria cortado em terminal estreito): o `backup-disco.sh` lista os discos com tamanho, **modelo e serial** e pergunta o número, na tela normal. O submenu só traz as opções do comando.
-- **Testes:** `bash tests/menu.test.sh` (scripts de mentira, respostas por arquivo), `bash tests/backup-disco.test.sh`, `bash tests/termux-backup.test.sh`, `bash tests/dotfiles.test.sh`, `bash tests/alarm-rootfs.test.sh`, `bash tests/caelestia.test.sh`, `bash tests/nvidia.test.sh` e `bash tests/oxwm-zig.test.sh`.
+- **Testes:** `bash tests/menu.test.sh` (scripts de mentira, respostas por arquivo), `bash tests/backup-disco.test.sh`, `bash tests/termux-backup.test.sh`, `bash tests/dotfiles.test.sh`, `bash tests/alarm-rootfs.test.sh`, `bash tests/caelestia.test.sh`, `bash tests/nvidia.test.sh`, `bash tests/gentoo.test.sh` e `bash tests/oxwm-zig.test.sh`.
 
 ### Rodar sem clonar (`curl | bash`)
 
@@ -449,7 +463,7 @@ Nas distros de desktop, as etapas 1 a 3 rodam como root; depois o script cria o 
 
 **Kernel do CachyOS (só Fedora x86_64 de desktop, depois de tudo e antes dos temas Minecraft):** pergunta se você quer o kernel do CachyOS (padrão: não; sem terminal a etapa é pulada). Se aceitar (ou com `--kernel-cachyos`), habilita o COPR `bieszczaders/kernel-cachyos` (ou `bieszczaders/kernel-cachyos-lto` nas variantes `-lto`) e instala `kernel-cachyos` e `kernel-cachyos-devel-matched`, a receita do [CachyOS/copr-linux-cachyos](https://github.com/CachyOS/copr-linux-cachyos). O kernel novo entra ao lado do kernel do Fedora, que continua no menu do GRUB. O script confere antes: CPU com x86-64-v3 (v2 nas variantes `-lts`, `-lts-lto` e `-server`), nada de Silverblue/Kinoite (rpm-ostree) e Secure Boot desligado (com ele ligado o kernel só inicia se a chave estiver no MOK; `--kernel-cachyos` ignora o aviso). Com SELinux ligado roda `setsebool -P domain_kernel_load_modules on`. **NVIDIA:** o COPR não oferece mais módulos pré-compilados; use RPM Fusion (`akmod-nvidia`) ou Negativo17 e confira com `modinfo nvidia` no kernel novo. Não tira snapshot: um kernel a mais não precisa dele, e o antigo segue no menu. Reinicie e confira com `uname -r`.
 
-1. Detecta o gerenciador de pacotes: `pkg` (Termux), `apt`, `zypper`, `dnf`, `pacman` ou `apk` (Alpine e postmarketOS; veja a seção própria).
+1. Detecta o gerenciador de pacotes: `pkg` (Termux), `apt`, `zypper`, `dnf`, `pacman`, `apk` (Alpine e postmarketOS; veja a seção própria) ou `emerge` (Gentoo, que só lista os pacotes; veja a seção própria).
 2. Instala `zsh git curl fastfetch micro fzf zoxide`. Um pacote indisponível não interrompe o script, só aparece na lista de falhas no final.
 3. **Só em distros** (no WSL, sem `kitty` e `fontconfig`; veja a seção do WSL):
    - Instala `kitty` e `fontconfig`.

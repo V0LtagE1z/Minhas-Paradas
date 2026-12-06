@@ -2,6 +2,28 @@
 
 Mudanças notáveis do `setup.sh` e do repositório. Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Abaixo de 1.0.0 vale o item 4 do SemVer: novidades e mudanças de comportamento sobem o MINOR (`0.Y.0`) e só correções sobem o PATCH (`0.Y.Z`); a 1.0.0 fica para quando as opções, as variáveis de ambiente e o menu forem declarados estáveis. A data de cada versão é a do merge na `main`.
 
+## [0.21.0] - não mesclada
+
+Branch `gentoo-lista-pacotes`, PR #40.
+
+### Adicionado
+
+- **`setup.sh` reconhece o Gentoo (`emerge`) e lista os pacotes em vez de recusar.** Antes o `detect_pm` morria com "Gerenciador de pacotes não suportado" e nem o `--dotfiles` chegava a rodar. Agora, com `emerge` no `PATH` (e nenhum dos outros gerenciadores), o script imprime `emerge --ask --noreplace <atoms>` com os atoms da lista (`PACKAGES` e, em desktop fora do WSL, `DESKTOP_PACKAGES`; o mapa nome para atom é o `GENTOO_ATOM` no começo do script) e, se `git` e `curl` existem, aplica a parte do usuário (`run_user_steps`: oh-my-zsh, powerlevel10k, plugins, dotfiles, kitty.conf, wallpapers, `EDITOR`, fontes). Sem `git`/`curl` avisa e não aplica nada. Não instala pacotes, não cria usuário, não gera locales, não mexe em sudo, bootloader nem mirrors; recusa rodar como root e recusa `--mirrors` e `--reverter-temas`. O `--dotfiles` passa a funcionar no Gentoo.
+- **`tests/gentoo.test.sh`:** `emerge` de mentira e `PATH` sem os outros gerenciadores, `git` e `curl`. Cobre a detecção e a lista de atoms no `--dry-run`, o aviso com o HOME intacto quando falta `git`/`curl` (como `nobody`, via `setpriv`, se o teste roda como root), a recusa como root, a recusa de `--mirrors` e `--reverter-temas` e a mensagem antiga sem `emerge`. Conferido por mutação: três defeitos inseridos de propósito (sem a checagem de `git`/`curl`, um atom errado e sem a recusa de root) derrubam o teste.
+
+### Corrigido
+
+- **Falso aviso "MesloLGS NF não apareceu no fc-list" (todas as distros de desktop).** O `setup.sh` roda com `set -o pipefail`, e `fc-list | grep -qi ...` devolvia 141 (SIGPIPE): o `grep -q` sai no primeiro match, o `fc-list` ainda tinha linhas a escrever e o `if` tratava a fonte, já instalada e reconhecida, como ausente. Visto num Gentoo de verdade (`fc-match` achava a fonte e o `50-user.conf` estava habilitado). Agora o `grep` não usa `-q` e consome a saída inteira. Os outros `| grep -q` do script leem saídas curtas (`proot-distro list`, `snapper list-configs`) e ficaram como estão. Sem teste automático para isso: o ponto depende do `fc-list` real e do tamanho da lista de fontes do sistema.
+
+### Alterado
+
+- README: linha do `emerge` na tabela de gerenciadores (a frase "o `emerge` não é suportado" saiu), seção "Gentoo (emerge)", linha do teste, comando de testes e passo 1 de "O que o script faz".
+
+### Testado e não testado
+
+- **Testado:** `bash -n`; `tests/gentoo.test.sh`; `--dry-run` com um `emerge` de mentira; e **num Gentoo de verdade (OpenRC), rodando o `setup.sh` como usuário normal**: reconheceu o `emerge`, imprimiu a lista de atoms, clonou oh-my-zsh, powerlevel10k e os três plugins, copiou `.zshrc`, `.p10k.zsh`, `.p10k-ascii.zsh` e `kitty.conf`, copiou o wallpaper para `Imagens/Wallpapers`, definiu `EDITOR`/`VISUAL=micro` e baixou as 4 fontes MesloLGS NF (`fc-match` e `eselect fontconfig` confirmaram a fonte). Esse teste achou o falso aviso do `fc-list` descrito em "Corrigido".
+- **Não testado:** o `emerge` de verdade com a lista: os atoms (`app-shells/zsh`, `dev-vcs/git`, `net-misc/curl`, `app-misc/fastfetch`, `app-editors/micro`, `app-shells/fzf`, `app-shells/zoxide`, `x11-terms/kitty`, `media-libs/fontconfig`) foram escritos de memória: rode `emerge -pv` na lista. O script não confere se o atom existe na sua árvore nem se já está instalado (`--noreplace` cuida do segundo). Também não foram rodados num Gentoo real: o caminho com systemd (o código não olha o init), o aviso de falta de `git`/`curl`, a recusa de root e a correção do `fc-list` (testada só em laboratório: `pipefail` com `grep -q` devolve 141, sem o `-q` acha).
+
 ## [0.20.0] - 2026-11-30
 
 Branch `criar-tags`, PR #39.
