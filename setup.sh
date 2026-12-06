@@ -2359,7 +2359,8 @@ desktop_fonts() {
   # Atualiza o cache mesmo quando nada foi baixado agora (ex.: rodada anterior interrompida).
   if command -v fc-cache >/dev/null; then
     fc-cache -f "$HOME/.local/share/fonts" || warn "fc-cache falhou"
-    if fc-list | grep -qi "MesloLGS NF"; then
+    # Sem -q de propósito: com pipefail, o grep -q sai no 1º match, o fc-list leva SIGPIPE (141) e o if dá falso negativo.
+    if fc-list | grep -i "MesloLGS NF" >/dev/null; then
       log "fonte reconhecida pelo fontconfig"
     else
       warn "MesloLGS NF não apareceu no fc-list; reinicie a sessão ou rode: fc-cache -f"
