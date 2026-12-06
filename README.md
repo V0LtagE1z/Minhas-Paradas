@@ -108,7 +108,7 @@ bash setup.sh --help                   # lista todas as opções (veja "Opções
 | `zypper` | openSUSE (Tumbleweed testado) | O `micro` se chama `micro-editor` lá (o script troca o nome). Os códigos de saída 102, 103 e 106 do `zypper` (reinício recomendado, repositório ignorado) contam como sucesso; o 104 (pacote não encontrado) é falha. Locales via `glibc-locale` |
 | `pacman` | Arch, CachyOS, EndeavourOS e derivadas, Arch Linux ARM | `paru` instalado pelo script; mirrors, `pacman.conf` e repositórios do CachyOS (veja "O que o script faz") |
 | `apk` | Alpine e postmarketOS (musl) | Veja "Alpine e postmarketOS (apk)" |
-| `emerge` | Gentoo | O script **não instala pacotes**: imprime o comando `emerge --ask --noreplace ...` com os atoms e aplica só a parte do usuário. Veja "Gentoo (emerge)" |
+| `emerge` | Gentoo | O script **não instala pacotes**: imprime o comando `emerge -avn ...` com os atoms e aplica só a parte do usuário. Veja "Gentoo (emerge)" |
 
 Os ambientes que mudam o comportamento do script são o Termux, o proot (qualquer distro), o WSL e a distro de desktop comum, descritos nas seções abaixo.
 
@@ -160,13 +160,13 @@ Outras variáveis (`OS_RELEASE_FILE`, `PACMAN_CONF`, `ROOT_PREFIX`, `KERNEL_RELE
 
 No Gentoo o `setup.sh` **não roda o `emerge`**: USE flags, keywords e o `world` são decisão sua. Ele só:
 
-1. Lista os pacotes que faltam como um comando pronto para colar, como root. Com Kitty (distro de desktop, fora do WSL), a lista é:
-   `emerge --ask --noreplace app-shells/zsh dev-vcs/git net-misc/curl app-misc/fastfetch app-editors/micro app-shells/fzf app-shells/zoxide x11-terms/kitty media-libs/fontconfig`
+1. Lista os pacotes que faltam como um comando pronto para colar, como root (`-a` pergunta antes de instalar, `-v` mostra versões e USE flags, `-n` = `--noreplace`: pula o que já está instalado em vez de recompilar). Com Kitty (distro de desktop, fora do WSL), a lista é:
+   `emerge -avn app-shells/zsh dev-vcs/git net-misc/curl app-misc/fastfetch app-editors/micro app-shells/fzf app-shells/zoxide x11-terms/kitty media-libs/fontconfig`
 2. Se `git` e `curl` já existem, aplica a parte do usuário no seu `HOME`: oh-my-zsh, powerlevel10k, plugins, os dotfiles de "Distro Normal" (com backup `.bak`), o `kitty.conf`, os wallpapers, o `EDITOR=micro` e as fontes MesloLGS NF. Se faltam, avisa e não aplica nada: instale os pacotes e rode de novo.
 
 Não cria usuário, não gera locales, não mexe em sudo, GRUB, Plymouth nem mirrors; `--mirrors` e `--reverter-temas` são recusados. **Rode como usuário normal** (como root o script recusa). O shell não é trocado: no fim ele mostra `chsh -s $(command -v zsh)`.
 
-`bash setup.sh --dry-run` mostra a lista e tudo o que seria aplicado; `bash setup.sh --dotfiles` aplica só os dotfiles. Um pacote novo em `PACKAGES` só entra na lista se tiver uma linha em `GENTOO_ATOM`, no começo do `setup.sh` (senão o script avisa). **Validação:** testado com `--dry-run`, com um `emerge` de mentira (`tests/gentoo.test.sh`) e **num Gentoo de verdade (OpenRC), como usuário normal**: reconheceu o `emerge`, imprimiu a lista, clonou oh-my-zsh, powerlevel10k e os plugins, copiou os dotfiles, o `kitty.conf` e os wallpapers, definiu o `EDITOR` e baixou as 4 fontes MesloLGS NF. **Não testado:** o `emerge` de verdade com a lista (os atoms foram escritos de memória: rode `emerge -pv` nela antes de confiar), o Gentoo com systemd (o caminho do Gentoo não olha o init, mas não foi rodado lá), o aviso de falta de `git`/`curl` e a recusa de root num Gentoo real (só no teste automático).
+`bash setup.sh --dry-run` mostra a lista e tudo o que seria aplicado; `bash setup.sh --dotfiles` aplica só os dotfiles. Um pacote novo em `PACKAGES` só entra na lista se tiver uma linha em `GENTOO_ATOM`, no começo do `setup.sh` (senão o script avisa). **Validação:** testado com `--dry-run`, com um `emerge` de mentira (`tests/gentoo.test.sh`) e **num Gentoo de verdade (OpenRC), como usuário normal**: reconheceu o `emerge`, imprimiu a lista, clonou oh-my-zsh, powerlevel10k e os plugins, copiou os dotfiles, o `kitty.conf` e os wallpapers, definiu o `EDITOR` e baixou as 4 fontes MesloLGS NF. O `emerge -avnp` com a lista resolveu os 9 atoms (16 pacotes no plano, 8 deles binários) e a segunda rodada do script não mudou nada. **Não testado:** a instalação de verdade (sem `-p`), o Gentoo com systemd (o caminho do Gentoo não olha o init, mas não foi rodado lá), o aviso de falta de `git`/`curl` e a recusa de root num Gentoo real (só no teste automático).
 
 ## Usuário gustavo (distros de desktop)
 

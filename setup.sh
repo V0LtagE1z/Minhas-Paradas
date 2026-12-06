@@ -2829,7 +2829,7 @@ gentoo_phase() {
     else warn "sem atom do Gentoo para '$p' (acrescente em GENTOO_ATOM)"; fi
   done
   log "Gentoo: o script não roda o emerge. Instale como root:"
-  printf '\n  emerge --ask --noreplace %s\n\n' "${atoms[*]}"
+  printf '\n  emerge -avn %s\n\n' "${atoms[*]}"
   for t in git curl; do command -v "$t" >/dev/null 2>&1 || missing+=("$t"); done
   if ((${#missing[@]} && ! DRY_RUN)); then
     warn "falta ${missing[*]}: instale os pacotes acima e rode o script de novo (nada foi aplicado)"

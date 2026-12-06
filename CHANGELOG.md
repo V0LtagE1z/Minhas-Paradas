@@ -2,7 +2,22 @@
 
 Mudanças notáveis do `setup.sh` e do repositório. Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Abaixo de 1.0.0 vale o item 4 do SemVer: novidades e mudanças de comportamento sobem o MINOR (`0.Y.0`) e só correções sobem o PATCH (`0.Y.Z`); a 1.0.0 fica para quando as opções, as variáveis de ambiente e o menu forem declarados estáveis. A data de cada versão é a do merge na `main`.
 
-## [0.21.0] - não mesclada
+## [0.21.1] - não mesclada
+
+Branch `gentoo-emerge-avn`, PR #41.
+
+### Alterado
+
+- **Gentoo: o comando impresso agora é `emerge -avn <atoms>`** (era `emerge --ask --noreplace <atoms>`): as mesmas opções em forma curta (`-a` pergunta antes, `-n` = `--noreplace`, pula o que já está instalado) mais o `-v`, que mostra versões e USE flags antes de você confirmar. Só muda o texto impresso: o script continua sem rodar o `emerge`.
+- README: o comando e uma frase explicando `-a`, `-v` e `-n`; `tests/gentoo.test.sh` confere a nova linha.
+
+### Testado e não testado
+
+- **Testado:** `bash -n`; `tests/gentoo.test.sh`, e voltar a opção antiga no script derruba o teste. **Num Gentoo de verdade:** o menu remoto (`curl .../menu.sh | MENU_REF=gentoo-emerge-avn bash`, sem `sudo`) imprimiu `emerge -avn <atoms>`; a segunda rodada não mudou nada (dotfiles iguais, wallpaper mantido, fonte reconhecida pelo fontconfig, sem o falso aviso do `fc-list`); e `emerge -avnp` com a lista resolveu os 9 atoms sem erro: 16 pacotes no plano (11 novos, 5 reinstalações de bibliotecas X que não estão na lista, 8 binários).
+- **Não testado:** a instalação de verdade (sem `-p`), o Gentoo com systemd (o código não olha o init), o aviso de falta de `git`/`curl` e a recusa de root num Gentoo real.
+- **Aviso fora do escopo, visto nesse teste:** o `emerge` imprimiu `setlocale: unsupported locale setting`. Os dotfiles definem `LANG=pt_BR.UTF-8` e `LC_MESSAGES=en_US.UTF-8`, e no Gentoo o script não gera locales de propósito; gere-os à mão em `/etc/locale.gen` com `locale-gen`.
+
+## [0.21.0] - 2026-12-05
 
 Branch `gentoo-lista-pacotes`, PR #40.
 
