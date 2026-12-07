@@ -2,6 +2,30 @@
 
 Mudanças notáveis do `setup.sh` e do repositório. Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Abaixo de 1.0.0 vale o item 4 do SemVer: novidades e mudanças de comportamento sobem o MINOR (`0.Y.0`) e só correções sobem o PATCH (`0.Y.Z`); a 1.0.0 fica para quando as opções, as variáveis de ambiente e o menu forem declarados estáveis. A data de cada versão é a do merge na `main`.
 
+## [0.22.0] - 2026-12-07
+
+Branch `shell-zsh-fish-escolha`, sem PR ainda (a data é a do dia em que a branch foi escrita; ajuste no merge).
+
+### Adicionado
+
+- **`setup.sh` deixa escolher o shell: zsh, fish ou ambos** (`--shell=zsh|fish|ambos`, variável `SETUP_SHELL`). Sem a opção, o script pergunta logo no começo, antes de pedir o `sudo` (`1) zsh  2) fish  3) ambos`); sem terminal, no `--dry-run` e nos modos que não instalam shell (`--dotfiles`, `--wallpapers`, `--mirrors`, `--reverter-temas`) a resposta é zsh, ou seja, **quem não usa a opção continua com o comportamento de sempre**. A escolha é repassada por variável às fases seguintes (reexecução como root, fase do usuário, proot).
+- **Oh My Fish.** Com fish ou ambos, o script instala o `fish`, roda o instalador oficial do Oh My Fish com `--noninteractive` (ele só escreve `~/.config/fish/conf.d/omf.fish`; o `config.fish` não é tocado), instala o tema `bobthefish` e ativa-o (`FISH_OMF_THEME`; `default` mantém o do OMF) e os plugins de `FISH_OMF_PLUGINS` (separados por espaço; padrão: nenhum). O que já está no `~/.config/omf/bundle` é pulado, e com o OMF já instalado o script não o reinstala nem roda `omf update`. Nomes de plugin fora de letras, números e `. _ / : -` são ignorados com aviso.
+- **`~/.config/fish/conf.d/minhas-paradas.fish`**, criado só se não existir: `EDITOR`/`VISUAL=micro` (se ainda não definidos), `zoxide init fish` e `fzf --fish` (este só se o fzf for 0.48 ou mais novo). Como o repo não tem dotfiles do fish, essa é a única config que o script grava para ele.
+- **`tests/shells.test.sh`:** `apt-get` e `emerge` de mentira, tudo em `--dry-run` (só zsh, só fish, ambos, tema e plugins por variável, valor inválido, o proot e a lista de atoms do Gentoo), mais uma execução real e offline de `--dotfiles --shell=fish` que confere a criação do `conf.d` e que a segunda rodada não o sobrescreve. Conferido por mutação: quatro defeitos inseridos de propósito (zsh sempre na lista de pacotes, shell de login sempre zsh, sem a promoção do proot e sobrescrever o `conf.d`) derrubam o teste; o último só caiu depois que acrescentei a execução real, porque o `--dry-run` não o enxerga.
+
+### Alterado
+
+- **Shell de login.** `create_user`, `set_root_shell` e `set_default_shell` (Termux, Gentoo) usam o zsh se ele estiver entre os escolhidos e o fish só quando é o único. Com `ambos` o zsh continua sendo o shell de login e o fish fica à parte (`fish`, ou `chsh -s $(command -v fish)`). O helper `zsh_shell_path` virou `shell_path <nome>` (o antigo nome continua existindo).
+- **Lista de pacotes.** O `zsh` sai de `PACKAGES` se for só fish, e o `fish` entra se for fish ou ambos (`shell_packages`, usado pelo `install_packages` e pela lista do Gentoo; `GENTOO_ATOM` ganhou `app-shells/fish`). Só fish: não clona oh-my-zsh nem powerlevel10k, não copia `.zshrc`/`.p10k.zsh`, não grava o `~/.zshenv` e não mostra o aviso do `p10k configure`. As mensagens finais do Termux e do Gentoo citam o shell de login.
+- **Proot: `fish` vira `ambos`, com aviso.** O `.zshrc` do root é quem repassa a sessão para o `gustavo` e oferece atualizar o sistema; sem o zsh o root ficaria sem isso.
+- `--dotfiles --shell=fish` só cria a config do fish; sem `--shell` o `--dotfiles` segue só do zsh.
+- README: seção "Shell: zsh, fish ou ambos", a opção e as variáveis nas tabelas, as etapas 2, 5, 8 e 9 de "O que o script faz", a linha do teste e uma limitação.
+
+### Testado e não testado
+
+- **Testado:** `bash -n`; `tests/shells.test.sh`; `--dry-run` com `--shell=zsh`, `fish` e `ambos` num Ubuntu (a lista de pacotes, o `useradd`, o shell do root, os clones e as chamadas do `omf` de cada caso); e **de verdade, a fase do usuário** (`--user-phase`, como `nobody`, num `HOME` temporário, com o fish 3.7 do Ubuntu): o instalador oficial rodou, o `bobthefish` foi instalado e ficou como tema (`~/.config/omf/theme`), o fish abriu sem erro com `EDITOR=micro` e `omf version` respondendo, a segunda rodada pulou o Oh My Fish e o tema (`já instalado`) e manteve o `conf.d`, e um plugin (`z`) foi instalado por `FISH_OMF_PLUGINS`, com o nome inválido `../x;y` recusado. Os outros testes do repo seguem como estavam: `caelestia.test.sh` e `menu.test.sh` falham neste ambiente (`rm: command not found` no `PATH` do teste e a largura do terminal), **com o mesmo número de falhas no código original**, então não vêm desta mudança.
+- **Não testado:** `useradd`/`usermod` com o fish como shell de login numa distro de verdade (só `--dry-run`); o Termux e o Gentoo com fish (só a lista de atoms e as mensagens, em `--dry-run`); `fzf --fish` e `zoxide init fish` (o `fzf` e o `zoxide` não estavam instalados no teste real); o prompt interativo de escolha (precisa de `/dev/tty`: só foi lido, não executado; o teste automático cobre o caminho sem terminal); e o fish em distros não-Debian. O `.zshrc` (aliases, `fastfetch` ao abrir, `LANG`) **não** foi portado para o fish: um fish puro abre sem isso. O menu (`menu.sh`) ainda não tem um item para escolher o shell; a pergunta do `setup.sh` aparece no terminal quando o menu o chama.
+
 ## [0.21.1] - 2026-12-05
 
 Branch `gentoo-emerge-avn`, PR #41.

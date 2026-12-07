@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# setup.sh — pós-instalação: usuário + zsh + oh-my-zsh + powerlevel10k + dotfiles do repo Minhas-Paradas.
+# setup.sh — pós-instalação: usuário + zsh (oh-my-zsh + powerlevel10k) e/ou fish (Oh My Fish) + dotfiles do repo Minhas-Paradas.
+# O shell é escolhido no começo (--shell=zsh|fish|ambos; sem a opção o script pergunta, e sem terminal fica o zsh).
+# O shell de login é o zsh, se ele estiver entre os escolhidos; só com fish, é o fish. Dotfiles do repo: só do zsh.
 # Suporta: Termux (pkg), Debian/Ubuntu (apt), Fedora (dnf), openSUSE (zypper), Arch/CachyOS (pacman + paru),
 # Alpine e postmarketOS (apk; musl, geralmente com OpenRC); Gentoo (emerge): só lista os pacotes, sem instalar
 # e essas mesmas distros rodando dentro de proot (proot-distro): lá o script roda como root,
@@ -152,7 +154,19 @@ LIBC=""           # musl | glibc | unknown (preenchido por detect_libc)
 INIT_SYSTEM=""    # systemd | openrc | dinit | none (preenchido por detect_init)
 APK_ADD_FLAGS=()  # --no-cache quando o apk não tem diretório de cache (container, proot)
 
+# Shell(s) a instalar: zsh (oh-my-zsh + powerlevel10k), fish (Oh My Fish) ou ambos.
+#   ask (padrão) = pergunta no começo; sem terminal a resposta é zsh. Também: --shell=zsh|fish|ambos.
+#   O shell de login (usuário e root) é o zsh, se estiver entre os escolhidos; só com fish, é o fish.
+#   FISH_OMF_THEME: tema do Oh My Fish (padrão bobthefish; "default" mantém o tema que vem com ele).
+#   FISH_OMF_PLUGINS: plugins do Oh My Fish a instalar, separados por espaço (padrão: nenhum). O fish já traz
+#   autosuggestions, realce de sintaxe e busca no histórico, então os plugins do zsh não têm equivalente aqui.
+SETUP_SHELL="${SETUP_SHELL:-ask}"
+FISH_OMF_THEME="${FISH_OMF_THEME:-bobthefish}"
+FISH_OMF_PLUGINS="${FISH_OMF_PLUGINS:-}"
+OMF_INSTALL_URL="${OMF_INSTALL_URL:-https://raw.githubusercontent.com/oh-my-fish/oh-my-fish/master/bin/install}"
+
 # Pacotes (o nome é igual em todos os gerenciadores; a exceção é o micro no zypper, tratada em pm_install). Adicione os outros aqui.
+# O zsh sai da lista se você escolher só o fish, e o fish entra se escolher fish ou ambos (veja shell_packages).
 PACKAGES=(zsh git curl fastfetch micro fzf zoxide)
 
 # Pacotes só para distros de desktop (ignorados no Termux).
@@ -160,7 +174,7 @@ PACKAGES=(zsh git curl fastfetch micro fzf zoxide)
 DESKTOP_PACKAGES=(kitty fontconfig)
 
 # Gentoo (emerge): o script não instala nada, só lista estes atoms. Pacote novo em PACKAGES precisa de uma linha aqui.
-declare -A GENTOO_ATOM=([zsh]=app-shells/zsh [git]=dev-vcs/git [curl]=net-misc/curl [fastfetch]=app-misc/fastfetch
+declare -A GENTOO_ATOM=([zsh]=app-shells/zsh [fish]=app-shells/fish [git]=dev-vcs/git [curl]=net-misc/curl [fastfetch]=app-misc/fastfetch
   [micro]=app-editors/micro [fzf]=app-shells/fzf [zoxide]=app-shells/zoxide [kitty]=x11-terms/kitty [fontconfig]=media-libs/fontconfig)
 
 # Termux: primeiro o mirror mais rápido e "pkg update" + "pkg upgrade" (antes de qualquer outra coisa),
@@ -305,19 +319,38 @@ append_line() {  # linha arquivo — acrescenta ao final, com sudo se preciso
   fi
 }
 
-# Caminho do zsh para usar como shell de login. O "command -v" pode devolver
+# Caminho de um shell (zsh ou fish) para usar como shell de login. O "command -v" pode devolver
 # /usr/sbin/zsh (symlink para /usr/bin no Arch), que não está em /etc/shells e o
 # chsh recusa. Prefere o caminho real e, se nenhum estiver listado, devolve o real.
-zsh_shell_path() {
-  local found real p
-  found=$(command -v zsh) || return 1
+shell_path() {  # nome
+  local name=$1 found real p
+  found=$(command -v "$name") || return 1
   real=$(readlink -f -- "$found" 2>/dev/null || echo "$found")
-  for p in "$real" "$found" /usr/bin/zsh /bin/zsh; do
+  for p in "$real" "$found" "/usr/bin/$name" "/bin/$name"; do
     if [[ -x $p ]] && grep -qxF "$p" /etc/shells 2>/dev/null; then
       printf '%s\n' "$p"; return 0
     fi
   done
   printf '%s\n' "$real"
+}
+zsh_shell_path() { shell_path zsh; }
+
+# Escolha de shell (SETUP_SHELL já resolvido por decide_shell: zsh, fish ou ambos).
+want_zsh()  { [[ $SETUP_SHELL == zsh  || $SETUP_SHELL == ambos ]]; }
+want_fish() { [[ $SETUP_SHELL == fish || $SETUP_SHELL == ambos ]]; }
+# Shell de login: o zsh, se estiver entre os escolhidos (o .zshrc do repo é o que tem o repasse e a atualização
+# no proot); só com fish, o fish.
+login_shell() { if want_zsh; then echo zsh; else echo fish; fi; }
+login_shell_path() { shell_path "$(login_shell)"; }
+
+# PACKAGES de acordo com a escolha: sem o zsh se for só fish, mais o fish se for fish ou ambos. Um por linha.
+shell_packages() {
+  local p
+  for p in "${PACKAGES[@]}"; do
+    if [[ $p == zsh ]] && ! want_zsh; then continue; fi
+    printf '%s\n' "$p"
+  done
+  if want_fish; then printf 'fish\n'; fi
 }
 
 PM=""
@@ -354,6 +387,7 @@ Uso: bash setup.sh [--dry-run]
   --dotfiles              só aplica os dotfiles (.zshrc, .p10k.zsh, kitty.conf) no HOME de quem roda, com backup .bak; sem pacotes, sem usuário
   --wallpapers            só copia a pasta Wallpapers/ do repo para Imagens/Wallpapers ou Pictures/Wallpapers (a pasta de imagens que o sistema usa) de quem roda; não sobrescreve
   --clonar-repo           pega os dotfiles clonando o repo em REPO_DIR, em vez de baixar só os arquivos necessários
+  --shell=zsh|fish|ambos  qual shell instalar (zsh: oh-my-zsh + powerlevel10k; fish: Oh My Fish); sem a opção, pergunta no começo (sem terminal: zsh)
   --cachyos-repo          instala os repositórios do CachyOS mesmo em derivadas fora da lista automática
   --sem-cachyos-repo      não instala os repositórios do CachyOS
   --kernel-cachyos        Fedora: instala o kernel do CachyOS (COPR) sem perguntar
@@ -364,6 +398,8 @@ Uso: bash setup.sh [--dry-run]
 No fim o script pergunta se você quer encerrar a sessão (fecha o shell que chamou o script).
 
 Variáveis úteis: NEW_USER (padrão: gustavo), REPO_URL, REPO_DIR, DOTFILES_REF (branch/tag/commit dos dotfiles; padrão main), DOTFILES_CLONE=1,
+                 SETUP_SHELL=zsh|fish|ambos|ask (o mesmo que --shell=; o shell de login é o zsh se ele estiver entre os escolhidos),
+                 FISH_OMF_THEME (tema do Oh My Fish; padrão bobthefish; "default" mantém o do OMF), FISH_OMF_PLUGINS (plugins do OMF, separados por espaço; padrão nenhum),
                  FORCE_PROOT=1 (força o modo proot se a detecção falhar),
                  SKIP_TERMUX_PROOT=1 (Termux: não instala o Arch no proot-distro),
                  TERMUX_PROOT_IMAGE (Termux: imagem OCI do proot-distro; padrão archlinux:latest em x86_64; em aarch64 fica vazio e o script
@@ -401,6 +437,7 @@ parse_args() {
       --dotfiles)             DOTFILES_ONLY=1 ;;
       --wallpapers)           WALLPAPERS_ONLY=1 ;;
       --clonar-repo)          DOTFILES_CLONE=1 ;;
+      --shell=*)              SETUP_SHELL=${a#--shell=} ;;
       --sem-encerrar)         NO_EXIT=1 ;;
       --cachyos-repo)         CACHYOS_REPO=1 ;;
       --sem-cachyos-repo)     CACHYOS_REPO=0 ;;
@@ -685,7 +722,8 @@ apk_dry_check() {
 
 install_packages() {
   local p
-  local -a list=("${PACKAGES[@]}")
+  local -a list
+  mapfile -t list < <(shell_packages)
   # No Alpine: shadow (useradd/usermod/groupadd) vem antes de create_user.
   if [[ $PM == apk ]]; then list+=("${APK_EXTRA_PACKAGES[@]}"); fi
   apk_dry_check "${list[@]}"
@@ -1670,15 +1708,16 @@ ensure_sudo() {
 }
 
 create_user() {
-  local zsh_bin g groups=() csv
-  if ! zsh_bin=$(zsh_shell_path); then
-    if ((DRY_RUN)); then zsh_bin=/usr/bin/zsh
-    else die "zsh não foi instalado; não dá para defini-lo como shell de $NEW_USER."
+  local sh_bin g groups=() csv sh_name
+  sh_name=$(login_shell)   # zsh, ou fish se só o fish foi escolhido
+  if ! sh_bin=$(login_shell_path); then
+    if ((DRY_RUN)); then sh_bin=/usr/bin/$sh_name
+    else die "$sh_name não foi instalado; não dá para defini-lo como shell de $NEW_USER."
     fi
   fi
 
-  # zsh precisa estar em /etc/shells para ser aceito como shell de login.
-  grep -qxF "$zsh_bin" /etc/shells 2>/dev/null || append_line "$zsh_bin" /etc/shells
+  # O shell precisa estar em /etc/shells para ser aceito como shell de login.
+  grep -qxF "$sh_bin" /etc/shells 2>/dev/null || append_line "$sh_bin" /etc/shells
 
   # Só usa grupos que existem; "wheel" não existe no Debian, então é criado.
   for g in "${NEW_GROUPS[@]}"; do
@@ -1698,30 +1737,31 @@ create_user() {
   if id -u "$NEW_USER" >/dev/null 2>&1; then
     log "usuário $NEW_USER já existe; ajustando grupos e shell"
     if [[ -n $csv ]]; then run usermod -aG "$csv" "$NEW_USER"; fi
-    run usermod -s "$zsh_bin" "$NEW_USER"
+    run usermod -s "$sh_bin" "$NEW_USER"
     local cur_home; cur_home=$(getent passwd "$NEW_USER" | cut -d: -f6)
     [[ $cur_home == "$NEW_HOME" ]] || warn "home atual de $NEW_USER é $cur_home (esperado $NEW_HOME); não movi nada"
   else
-    local -a uargs=(-m -d "$NEW_HOME" -s "$zsh_bin")
+    local -a uargs=(-m -d "$NEW_HOME" -s "$sh_bin")
     if [[ -n $csv ]]; then uargs+=(-G "$csv"); fi
     run useradd "${uargs[@]}" "$NEW_USER"
-    log "usuário criado: $NEW_USER (home $NEW_HOME, shell $zsh_bin, grupos ${csv:-nenhum})"
+    log "usuário criado: $NEW_USER (home $NEW_HOME, shell $sh_bin, grupos ${csv:-nenhum})"
   fi
 }
 
 set_root_shell() {
-  # O root também passa a usar zsh (o $NEW_USER já recebe o zsh em create_user).
-  local zsh_bin cur
-  if ! zsh_bin=$(zsh_shell_path); then
-    if ((DRY_RUN)); then zsh_bin=/usr/bin/zsh
-    else warn "zsh não encontrado; shell do root não alterado"; return 0
+  # O root também passa a usar o shell de login (o $NEW_USER já o recebe em create_user).
+  local sh_bin cur sh_name
+  sh_name=$(login_shell)
+  if ! sh_bin=$(login_shell_path); then
+    if ((DRY_RUN)); then sh_bin=/usr/bin/$sh_name
+    else warn "$sh_name não encontrado; shell do root não alterado"; return 0
     fi
   fi
-  grep -qxF "$zsh_bin" /etc/shells 2>/dev/null || append_line "$zsh_bin" /etc/shells
+  grep -qxF "$sh_bin" /etc/shells 2>/dev/null || append_line "$sh_bin" /etc/shells
   cur=$(getent passwd root | cut -d: -f7)
-  if [[ $cur == "$zsh_bin" ]]; then log "shell do root já é $zsh_bin"; return 0; fi
-  run usermod -s "$zsh_bin" root
-  log "shell do root: $zsh_bin"
+  if [[ $cur == "$sh_bin" ]]; then log "shell do root já é $sh_bin"; return 0; fi
+  run usermod -s "$sh_bin" root
+  log "shell do root: $sh_bin"
 }
 
 configure_sudo() {
@@ -1785,7 +1825,7 @@ run_user_phase() {
   fi
 
   log "Executando o setup tradicional como $NEW_USER"
-  (cd /tmp && sudo -H -u "$NEW_USER" env "REPO_URL=$REPO_URL" "DOTFILES_REF=$DOTFILES_REF" "DOTFILES_CLONE=$DOTFILES_CLONE" "WSL_INSTALL_GUI=${WSL_INSTALL_GUI:-0}" bash "$tmp" --user-phase) \
+  (cd /tmp && sudo -H -u "$NEW_USER" env "REPO_URL=$REPO_URL" "DOTFILES_REF=$DOTFILES_REF" "DOTFILES_CLONE=$DOTFILES_CLONE" "WSL_INSTALL_GUI=${WSL_INSTALL_GUI:-0}" "SETUP_SHELL=$SETUP_SHELL" "FISH_OMF_THEME=$FISH_OMF_THEME" "FISH_OMF_PLUGINS=$FISH_OMF_PLUGINS" "OMF_INSTALL_URL=$OMF_INSTALL_URL" bash "$tmp" --user-phase) \
     || warn "a fase do usuário terminou com erro; rode de novo para tentar completar"
   cleanup
 }
@@ -1903,7 +1943,7 @@ run_user_phase_proot() {
   log "Executando o setup como $NEW_USER (su)"
   # -s /bin/bash: o shell de login dele é o zsh, que interpretaria o comando de outro jeito.
   su -l -s /bin/bash "$NEW_USER" -c \
-    "cd /tmp && env REPO_URL=$(printf '%q' "$REPO_URL") DOTFILES_REF=$(printf '%q' "$DOTFILES_REF") DOTFILES_CLONE=$DOTFILES_CLONE FORCE_PROOT=1 FORCE_ALARM_PROOT=${FORCE_ALARM_PROOT:-0} bash $(printf '%q' "$tmp") --user-phase" \
+    "cd /tmp && env REPO_URL=$(printf '%q' "$REPO_URL") DOTFILES_REF=$(printf '%q' "$DOTFILES_REF") DOTFILES_CLONE=$DOTFILES_CLONE FORCE_PROOT=1 FORCE_ALARM_PROOT=${FORCE_ALARM_PROOT:-0} SETUP_SHELL=$SETUP_SHELL FISH_OMF_THEME=$(printf '%q' "$FISH_OMF_THEME") FISH_OMF_PLUGINS=$(printf '%q' "$FISH_OMF_PLUGINS") OMF_INSTALL_URL=$(printf '%q' "$OMF_INSTALL_URL") bash $(printf '%q' "$tmp") --user-phase" \
     || warn "a fase do usuário terminou com erro; rode de novo para tentar completar"
   cleanup
 }
@@ -2123,6 +2163,73 @@ install_zsh_stack() {
   log "oh-my-zsh, powerlevel10k e plugins prontos"
 }
 
+# Oh My Fish pelo instalador oficial (ele escreve conf.d/omf.fish e não mexe no config.fish), sem abrir um fish novo
+# no fim (--noninteractive). Tema e plugins vão por "omf install"; o que já está no bundle do OMF é pulado.
+# shortcut: se o OMF já está instalado, não roda "omf update"; rode você quando quiser.
+install_fish_stack() {
+  local omf_dir="${XDG_DATA_HOME:-$HOME/.local/share}/omf" omf_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/omf"
+  local tmp name plugins=()
+  if [[ ! -d $omf_dir ]]; then
+    if ((DRY_RUN)); then
+      log "baixaria o instalador do Oh My Fish ($OMF_INSTALL_URL) e o rodaria com o fish"
+      run fish '<instalador>' --noninteractive
+    elif ! command -v fish >/dev/null 2>&1; then
+      warn "fish não encontrado; instale-o e rode de novo para o Oh My Fish"; FAILED+=("oh-my-fish"); return 0
+    else
+      tmp=$(mktemp); CLEANUP_FILES+=("$tmp")
+      if ! fetch_file "$OMF_INSTALL_URL" "$tmp" || [[ ! -s $tmp ]]; then
+        warn "não consegui baixar $OMF_INSTALL_URL"; FAILED+=("oh-my-fish"); return 0
+      fi
+      if ! fish "$tmp" --noninteractive; then
+        warn "o instalador do Oh My Fish falhou; rode de novo para tentar completar"; FAILED+=("oh-my-fish"); return 0
+      fi
+    fi
+  else
+    log "Oh My Fish já instalado em $omf_dir"
+  fi
+
+  # Tema e plugins. Os nomes vêm de variável de ambiente e vão para um "fish -c": só aceita letras, números e . _ / : -
+  read -ra plugins <<<"$FISH_OMF_PLUGINS"
+  [[ -z $FISH_OMF_THEME || $FISH_OMF_THEME == default ]] || omf_install theme "$FISH_OMF_THEME" "$omf_cfg"
+  for name in ${plugins[@]+"${plugins[@]}"}; do omf_install package "$name" "$omf_cfg"; done
+  if [[ -n $FISH_OMF_THEME && $FISH_OMF_THEME != default && $(cat "$omf_cfg/theme" 2>/dev/null || true) != "$FISH_OMF_THEME" ]]; then
+    run fish -c "omf theme $FISH_OMF_THEME" || warn "não consegui ativar o tema $FISH_OMF_THEME; rode: omf theme $FISH_OMF_THEME"
+  fi
+  log "Oh My Fish pronto"
+}
+
+omf_install() {  # theme|package nome pasta-de-config-do-omf
+  local type=$1 name=$2 cfg=$3
+  if [[ ! $name =~ ^[A-Za-z0-9._/:-]+$ ]]; then warn "nome inválido para o Oh My Fish, ignorado: $name"; return 0; fi
+  if grep -qxF "$type $name" "$cfg/bundle" 2>/dev/null; then log "Oh My Fish: $name já instalado"; return 0; fi
+  if ! run fish -c "omf install $name"; then
+    warn "não consegui instalar $name no Oh My Fish; rode: omf install $name"; FAILED+=("omf $name")
+  fi
+}
+
+# Config do fish que acompanha os pacotes do script: EDITOR/VISUAL=micro e a integração do zoxide e do fzf
+# (no zsh isso vem do .zshrc do repo; o repo não tem config do fish). Arquivo próprio em conf.d, que nunca é
+# sobrescrito: se existir, é seu.
+deploy_fish_config() {
+  local conf="${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/minhas-paradas.fish"
+  if [[ -e $conf ]]; then log "$conf já existe, mantido"; return 0; fi
+  if ((DRY_RUN)); then log "criaria $conf (EDITOR/VISUAL=micro, zoxide e fzf)"; return 0; fi
+  mkdir -p "${conf%/*}"
+  cat > "$conf" <<'EOF'
+# adicionado por setup.sh (Minhas-Paradas); apague ou edite à vontade
+set -q EDITOR; or set -gx EDITOR micro
+set -q VISUAL; or set -gx VISUAL micro
+if type -q zoxide
+    zoxide init fish | source
+end
+# "fzf --fish" existe a partir do fzf 0.48; em versão mais velha o bloco é ignorado
+if type -q fzf; and fzf --fish >/dev/null 2>&1
+    fzf --fish | source
+end
+EOF
+  log "criado: $conf"
+}
+
 backup_and_copy() {  # origem destino
   local src=$1 dst=$2
   if [[ ! -f $src ]]; then
@@ -2188,6 +2295,8 @@ dotfile_src() {
 }
 
 deploy_dotfiles() {
+  # Os dotfiles do repo são do zsh (.zshrc e .p10k.zsh); só com fish eles não servem para nada.
+  if ! want_zsh; then log "zsh não escolhido: dotfiles do zsh pulados (o fish usa a config criada por deploy_fish_config)"; return 0; fi
   dotfiles_prepare
 
   # Termux, proot e distro normal têm dotfiles diferentes, cada um na sua subpasta.
@@ -2272,6 +2381,7 @@ deploy_wallpapers() {
 }
 
 ensure_editor() {
+  want_zsh || return 0   # no fish o EDITOR vem do conf.d (deploy_fish_config)
   # Vai no ~/.zshenv (e não no .zshrc) para o .zshrc continuar idêntico ao do repo.
   # Se você preferir manter isso no repo, ponha o export no .zshrc e apague esta função.
   local f
@@ -2289,17 +2399,18 @@ set_default_shell() {
   # Distros de desktop e proot: o shell do novo usuário e o do root já foram definidos
   # com usermod (o chsh pede PAM/senha e não funciona bem no proot).
   if is_desktop || ((PROOT)); then return 0; fi
-  local zsh_bin
-  zsh_bin=$(zsh_shell_path) || { warn "zsh não encontrado, pulando chsh"; return 0; }
-  if [[ ${SHELL:-} == "$zsh_bin" ]]; then return 0; fi
+  local sh_bin sh_name
+  sh_name=$(login_shell)
+  sh_bin=$(login_shell_path) || { warn "$sh_name não encontrado, pulando chsh"; return 0; }
+  if [[ ${SHELL:-} == "$sh_bin" ]]; then return 0; fi
   if [[ $PM != pkg ]]; then
     # O chsh só aceita shells listados em /etc/shells.
-    grep -qxF "$zsh_bin" /etc/shells 2>/dev/null || append_line "$zsh_bin" /etc/shells
+    grep -qxF "$sh_bin" /etc/shells 2>/dev/null || append_line "$sh_bin" /etc/shells
   fi
   if [[ $PM == pkg ]]; then
-    run chsh -s zsh || warn "falhou; rode: chsh -s zsh"
+    run chsh -s "$sh_name" || warn "falhou; rode: chsh -s $sh_name"
   else
-    run chsh -s "$zsh_bin" || warn "falhou; rode: chsh -s $zsh_bin"
+    run chsh -s "$sh_bin" || warn "falhou; rode: chsh -s $sh_bin"
   fi
 }
 
@@ -2372,7 +2483,8 @@ desktop_fonts() {
 
 run_user_steps() {
   install_paru
-  install_zsh_stack
+  if want_zsh; then install_zsh_stack; fi
+  if want_fish; then install_fish_stack; deploy_fish_config; fi
   deploy_dotfiles
   deploy_kitty
   deploy_wallpapers
@@ -2390,6 +2502,7 @@ print_failed() {
 }
 
 hint_p10k() {
+  want_zsh || return 0
   [[ -f $HOME/.p10k.zsh ]] || log "Sem .p10k.zsh no repo: rode 'p10k configure' na primeira abertura."
   return 0
 }
@@ -2408,6 +2521,37 @@ ask_yn() {  # pergunta [s|n]
     n|nao|não|no) return 1 ;;
     *)            [[ $def == s ]] ;;
   esac
+}
+
+# ─── Escolha do shell ─────────────────────────────────────────────────────────
+# Resolve SETUP_SHELL para zsh, fish ou ambos. "ask" pergunta (de /dev/tty); sem terminal, no --dry-run e nos
+# modos que não instalam shell (--dotfiles, --wallpapers, --mirrors, --reverter-temas e a fase interna do
+# usuário, que recebe a escolha por variável) a resposta é zsh, o comportamento de sempre.
+decide_shell() {
+  local ans=""
+  case ${SETUP_SHELL,,} in
+    zsh|fish) SETUP_SHELL=${SETUP_SHELL,,} ;;
+    ambos|both|zsh+fish) SETUP_SHELL=ambos ;;
+    ask)
+      SETUP_SHELL=zsh
+      if ((DRY_RUN)); then
+        log "perguntaria qual shell instalar (zsh, fish ou ambos); simulando zsh (use --shell=fish ou --shell=ambos para simular os outros)"
+      elif ! ((DOTFILES_ONLY || WALLPAPERS_ONLY || MIRRORS_ONLY || REVERT_MC || USER_PHASE)) && { : </dev/tty; } 2>/dev/null; then
+        printf 'Qual shell instalar?\n  1) zsh  (oh-my-zsh + powerlevel10k)\n  2) fish (Oh My Fish)\n  3) ambos (o zsh fica como shell de login)\nEscolha [1]: ' >&2
+        { read -r ans </dev/tty; } 2>/dev/null || ans=""
+        case ${ans,,} in
+          2|fish)         SETUP_SHELL=fish ;;
+          3|ambos|both)   SETUP_SHELL=ambos ;;
+        esac
+      fi ;;
+    *) die "Shell inválido: $SETUP_SHELL (use --shell=zsh, --shell=fish ou --shell=ambos)" ;;
+  esac
+  # No proot o .zshrc do root faz o repasse para $NEW_USER e a atualização do sistema: o zsh precisa continuar lá.
+  if ((PROOT)) && [[ $SETUP_SHELL == fish ]]; then
+    warn "proot: o .zshrc do root (repasse para $NEW_USER e atualização do sistema) precisa do zsh; instalando os dois"
+    SETUP_SHELL=ambos
+  fi
+  ((USER_PHASE)) || log "Shell(s): $SETUP_SHELL (shell de login: $(login_shell))"
 }
 
 # ─── Encerrar a sessão no fim ─────────────────────────────────────────────────
@@ -2822,7 +2966,8 @@ gentoo_phase() {
   ((MIRRORS_ONLY || REVERT_MC)) && die "--mirrors e --reverter-temas não se aplicam ao Gentoo."
   [[ $EUID -ne 0 ]] || ((DRY_RUN)) || die "No Gentoo rode como usuário normal: o script só lista os pacotes e aplica o setup no seu HOME."
   local p t atoms=() missing=()
-  local -a list=("${PACKAGES[@]}")
+  local -a list
+  mapfile -t list < <(shell_packages)
   has_linux_gui && list+=("${DESKTOP_PACKAGES[@]}")
   for p in "${list[@]}"; do
     if [[ -n ${GENTOO_ATOM[$p]:-} ]]; then atoms+=("${GENTOO_ATOM[$p]}")
@@ -2840,7 +2985,7 @@ gentoo_phase() {
   print_failed
   ((DRY_RUN)) && log "Simulação concluída: nada foi alterado."
   hint_p10k
-  finish_session "Pronto. Se o zsh ainda não for o seu shell: chsh -s \$(command -v zsh). Depois abra um novo terminal."
+  finish_session "Pronto. Se o $(login_shell) ainda não for o seu shell: chsh -s \$(command -v $(login_shell)). Depois abra um novo terminal."
 }
 
 # ─── Execução ─────────────────────────────────────────────────────────────────
@@ -2864,12 +3009,17 @@ main() {
 
   if ((REVERT_MC)) && ! is_desktop; then die "--reverter-temas só vale para distros de desktop (os temas não são instalados no Termux nem no proot)."; fi
 
+  decide_shell   # zsh, fish ou ambos: pergunta já no começo (antes de pedir sudo), para você não precisar ficar olhando o resto
+
   # --dotfiles: só copia os dotfiles e o kitty.conf para o HOME de quem roda. Sem pacotes, usuário nem sudo:
   # supõe zsh, oh-my-zsh e powerlevel10k já instalados (o setup completo faz isso).
   # --wallpapers: só copia os wallpapers para Imagens/Pictures de quem roda (sozinho, ou junto com --dotfiles).
   if ((DOTFILES_ONLY || WALLPAPERS_ONLY)); then
     if [[ $EUID -eq 0 ]] && ((! PROOT && ! DRY_RUN)); then die "--dotfiles e --wallpapers aplicam no HOME de quem roda: rode como usuário normal (no proot, pode ser root)."; fi
-    if ((DOTFILES_ONLY)); then deploy_dotfiles; deploy_kitty; fi
+    if ((DOTFILES_ONLY)); then
+      deploy_dotfiles; deploy_kitty
+      if want_fish; then deploy_fish_config; fi
+    fi
     if ((WALLPAPERS_ONLY)); then deploy_wallpapers; fi
     echo
     print_failed
@@ -2902,7 +3052,7 @@ main() {
     echo
     print_failed
     hint_p10k
-    finish_session "Pronto. Abra um novo terminal ou rode: exec zsh"
+    finish_session "Pronto. Abra um novo terminal ou rode: exec $(login_shell)"
     return 0
   fi
 
@@ -2929,7 +3079,7 @@ main() {
     else
       [[ -f $SCRIPT_PATH ]] || die "Salve o script em disco e rode: bash setup.sh"
       log "Reexecutando com $ELEVATE"
-      exec "$ELEVATE" env "REPO_URL=$REPO_URL" "DOTFILES_REF=$DOTFILES_REF" "DOTFILES_CLONE=$DOTFILES_CLONE" "NEW_USER=$NEW_USER" "MC_THEMES=$MC_THEMES" "SKIP_PACMAN_REPOS=$SKIP_PACMAN_REPOS" "SKIP_MIRRORS=$SKIP_MIRRORS" "FORCE_MIRRORS=$FORCE_MIRRORS" "CACHYOS_REPO=$CACHYOS_REPO" "CACHYOS_SEM_SNAPSHOT=$CACHYOS_SEM_SNAPSHOT" "CACHYOS_KERNEL=$CACHYOS_KERNEL" "CACHYOS_KERNEL_VARIANT=$CACHYOS_KERNEL_VARIANT" "PACMAN_MIRRORLIST_INCLUDE=$PACMAN_MIRRORLIST_INCLUDE" "FORCE_APK=$FORCE_APK" "SKIP_APK_REPOS=$SKIP_APK_REPOS" "FORCE_LIBC=${FORCE_LIBC:-}" "FORCE_INIT=${FORCE_INIT:-}" "WSL_DISTRO_NAME=${WSL_DISTRO_NAME:-}" "SKIP_LOCALES=${SKIP_LOCALES:-0}" "WSL_INSTALL_GUI=${WSL_INSTALL_GUI:-0}" "WSL_SET_DEFAULT_USER=$WSL_SET_DEFAULT_USER" bash "$SCRIPT_PATH" "$@"
+      exec "$ELEVATE" env "REPO_URL=$REPO_URL" "DOTFILES_REF=$DOTFILES_REF" "DOTFILES_CLONE=$DOTFILES_CLONE" "NEW_USER=$NEW_USER" "MC_THEMES=$MC_THEMES" "SKIP_PACMAN_REPOS=$SKIP_PACMAN_REPOS" "SKIP_MIRRORS=$SKIP_MIRRORS" "FORCE_MIRRORS=$FORCE_MIRRORS" "CACHYOS_REPO=$CACHYOS_REPO" "CACHYOS_SEM_SNAPSHOT=$CACHYOS_SEM_SNAPSHOT" "CACHYOS_KERNEL=$CACHYOS_KERNEL" "CACHYOS_KERNEL_VARIANT=$CACHYOS_KERNEL_VARIANT" "PACMAN_MIRRORLIST_INCLUDE=$PACMAN_MIRRORLIST_INCLUDE" "FORCE_APK=$FORCE_APK" "SKIP_APK_REPOS=$SKIP_APK_REPOS" "FORCE_LIBC=${FORCE_LIBC:-}" "FORCE_INIT=${FORCE_INIT:-}" "WSL_DISTRO_NAME=${WSL_DISTRO_NAME:-}" "SKIP_LOCALES=${SKIP_LOCALES:-0}" "WSL_INSTALL_GUI=${WSL_INSTALL_GUI:-0}" "WSL_SET_DEFAULT_USER=$WSL_SET_DEFAULT_USER" "SETUP_SHELL=$SETUP_SHELL" "FISH_OMF_THEME=$FISH_OMF_THEME" "FISH_OMF_PLUGINS=$FISH_OMF_PLUGINS" "OMF_INSTALL_URL=$OMF_INSTALL_URL" bash "$SCRIPT_PATH" "$@"
     fi
   fi
   if ((! DRY_RUN)); then
