@@ -36,6 +36,39 @@ if [ -z "${BASH_VERSION:-}" ]; then
   exit 1
 fi
 
+# Escolha do shell por opção: --zsh, --fish, --ambos (também --both e --shell=zsh|fish|ambos). Vale para o que o menu
+# roda do setup.sh (setup completo e "Dotfiles: só aplicar") e já vem marcada na opção "Shell" do Setup completo.
+# --zsh e --fish juntos = ambos. Sem nenhuma, o setup.sh pergunta (e, sem terminal, fica o zsh).
+# Sem clone: curl -fsSL https://raw.githubusercontent.com/V0LtagE1z/Minhas-Paradas/main/menu.sh | bash -s -- --fish
+menu_uso() {
+  cat <<'EOF'
+Uso: bash menu.sh [--zsh] [--fish] [--ambos]
+  --zsh                  instala o zsh (oh-my-zsh + powerlevel10k) quando o menu rodar o setup
+  --fish                 instala o fish (Oh My Fish)
+  --ambos, --both        instala os dois (o zsh continua sendo o shell de login); o mesmo que --zsh --fish
+  --shell=zsh|fish|ambos o mesmo, numa opção só
+  -h, --help             mostra isto
+Sem nenhuma, o setup pergunta qual shell instalar (sem terminal: zsh).
+EOF
+}
+WANT_Z=0 WANT_F=0 MENU_SHELL=""
+while (($#)); do
+  case $1 in
+    --zsh) WANT_Z=1 ;;
+    --fish) WANT_F=1 ;;
+    --ambos|--both) WANT_Z=1 WANT_F=1 ;;
+    --shell=zsh) WANT_Z=1 ;;
+    --shell=fish) WANT_F=1 ;;
+    --shell=ambos|--shell=both) WANT_Z=1 WANT_F=1 ;;
+    -h|--help) menu_uso; exit 0 ;;
+    *) printf '[erro] opção desconhecida: %s\n' "$1" >&2; menu_uso >&2; exit 2 ;;
+  esac
+  shift
+done
+if   ((WANT_Z && WANT_F)); then MENU_SHELL=ambos
+elif ((WANT_Z)); then MENU_SHELL=zsh
+elif ((WANT_F)); then MENU_SHELL=fish; fi
+
 # Lê as teclas do terminal (e não do stdin, que no "curl | bash" é o próprio script).
 # MENU_TTY existe só para o teste (tests/menu.test.sh) alimentar as teclas.
 { exec 3<"${MENU_TTY:-/dev/tty}"; } 2>/dev/null || { echo "[erro] o menu precisa de um terminal" >&2; exit 1; }
@@ -152,6 +185,8 @@ run_script() {  # script [VAR=valor | args...] — roda como filho: um die/exit 
   local s=$1 rc a; shift
   local -a deps=("$s") envs=() args=()
   for a; do if [[ $a =~ ^[A-Z][A-Z0-9_]*= ]]; then envs+=("$a"); else args+=("$a"); fi; done
+  # o shell de --zsh/--fish/--ambos vale para todo uso do setup.sh, menos onde o submenu já pôs o seu --shell=
+  if [[ $s == setup.sh && -n $MENU_SHELL && " ${args[*]} " != *" --shell="* ]]; then args+=("--shell=$MENU_SHELL"); set -- "$@" "--shell=$MENU_SHELL"; fi
   rule "▶ $TITLE"; printf '$ %s\n\n' "$(show_cmd "$s" "$@")"   # o comando exato, para saber o que está rodando
   case $s in   # o que o script usa ao lado
     mirrors.sh) deps+=(setup.sh) ;;
@@ -218,7 +253,7 @@ build_menu() {
       item '((IS_TERMUX))' "só no Termux" "Termux: restaurar backup" "SOBRESCREVE home e usr com um|backup do Termux" "" "sub:tm_restaurar" ;;
     *)
       item true "" "Setup completo" "Escolha as opções e rode o setup|(simular, repos, temas...)" "" "sub:setup"
-      item true "" "Dotfiles: só aplicar" "Baixa e aplica .zshrc, p10k e|kitty.conf (backup .bak)" "aplicar só os dotfiles" "run_script setup.sh --dotfiles"
+      item true "" "Dotfiles: só aplicar" "Baixa e aplica .zshrc, p10k,|config.fish, kitty.conf (.bak)" "aplicar só os dotfiles" "run_script setup.sh --dotfiles"
       item can_mirrors "Arch, Fedora e Termux" "Ranquear os mirrors" "Ranqueia os mirrors; no Arch|também atualiza o sistema" "ranquear os mirrors" "run_script mirrors.sh"
       item can_themes "Nem no WSL, Termux, proot-distro, Alpine" "Reverter temas Minecraft" "Desfaz os temas Minecraft|(GRUB + Plymouth)" "reverter os temas Minecraft" "run_script setup.sh --reverter-temas"
       item can_nvidia "$nv_why" "NVIDIA: detectar GPU" "Detecta a GPU e o ambiente|(só leitura)" "" "run_script nvidia.sh"
@@ -374,6 +409,9 @@ sub_setup() {
   sopt_if '((DESKTOP)) && is_wsl' "só no WSL" "Kitty e fonte no Linux" "No WSL o terminal e a fonte são|os do Windows; instalar é opcional" "não|instalar" "-|WSL_INSTALL_GUI=1"
   sopt_if '((DESKTOP)) && is_wsl' "só no WSL" "Usuário padrão do WSL" "Faz o WSL abrir direto no|novo usuário (wsl.conf)" "definir|não mexer" "-|WSL_SET_DEFAULT_USER=0"
   sopt "Dotfiles" "Baixa só os arquivos necessários|ou clona o repo (para editar)" "baixar|clonar o repo" "-|--clonar-repo"
+  # o primeiro valor é o padrão: o que veio de --zsh/--fish/--ambos; sem isso o setup pergunta (sem terminal: zsh)
+  if [[ -n $MENU_SHELL ]]; then sopt "Shell" "Qual shell instalar: zsh, fish|ou ambos (zsh é o de login)" "opção ($MENU_SHELL)|zsh|fish|ambos" "--shell=$MENU_SHELL|--shell=zsh|--shell=fish|--shell=ambos"
+  else sopt "Shell" "Qual shell instalar: zsh, fish|ou ambos (zsh é o de login)" "perguntar|zsh|fish|ambos" "-|--shell=zsh|--shell=fish|--shell=ambos"; fi
 }
 
 sub_nvidia() {

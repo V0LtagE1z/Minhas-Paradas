@@ -89,7 +89,7 @@ run '\nr\n';   has 'Tem certeza'; hasnt 'FAKE setup.sh'
 run '\033[B\033[B\033[B\033[A\n\033[C\n\nq'; has 'FAKE mirrors.sh'
 
 # ─── Opções do submenu do Setup (Arch x86_64): cada valor vira argumento ou variável ─────────────────────────────────────────────
-# Linhas: 0 dry-run | 1 Mirrors | 2 core/extra/multilib | 3 Repos do CachyOS | 4 Temas Minecraft | 5 Locales | 6 Dotfiles | 7 Executar
+# Linhas: 0 dry-run | 1 Mirrors | 2 core/extra/multilib | 3 Repos do CachyOS | 4 Temas Minecraft | 5 Locales | 6 Dotfiles | 7 Shell | 8 Executar
 run '\nqq'; has 'Repos do CachyOS'; has 'core/extra/multilib'; has 'Locales'; hasnt 'Kernel do CachyOS'; hasnt 'Mirrors do Termux'
 run '\njjj\nrs\nq';  has 'FAKE setup.sh --sem-encerrar --sem-cachyos-repo'   # "instalação sem repo CachyOS"
 run '\nj\nrs\nq';    has 'ENV SKIP_MIRRORS=1 '; has '$ SKIP_MIRRORS=1 bash setup.sh --sem-encerrar'   # variável na frente do comando
@@ -437,6 +437,43 @@ if [[ -n $posix ]]; then
   out=$(cat "$here/../menu.sh" | "$posix" 2>&1); rc=$?
   has '| bash'; [[ $rc == 1 ]] || { echo "FALHOU: curl | sh devia sair com 1, saiu com $rc"; fail=1; }
 fi
+
+# ─── Escolha do shell por opção: --zsh, --fish, --ambos ─────────────────────────────────────────────────────────────────────────
+runa() {  # teclas opção... — como o run, mas com opções na linha de comando do menu; o código de saída fica em $rc
+  printf '%b' "$1" > "$tmp/in"; shift
+  out=$(env TERM=dumb KERNEL_RELEASE=6.0.0-generic PREFIX= FORCE_PROOT=0 COLUMNS= LINES= OS_RELEASE_FILE="$tmp/os-arch" UNAME_M=x86_64 \
+        ARCH_RELEASE_FILE="$tmp/none" MENU_START=install MENU_DIR="$tmp" MENU_TTY="$tmp/in" PATH="$tmp/fake:$PATH" bash "$here/../menu.sh" "$@" 2>&1); rc=$?
+}
+rc_is() { [[ $rc == "$1" ]] || { echo "FALHOU: devia sair com $1, saiu com $rc"; fail=1; }; }
+runa 'q' --help; rc_is 0; has 'Uso: bash menu.sh'; has '--ambos'; hasnt '╭'
+runa 'q' --xyz;  rc_is 2; has 'opção desconhecida: --xyz'; hasnt '╭'
+# "Dotfiles: só aplicar" leva o --shell= escolhido; as opções juntas (--zsh --fish) valem ambos
+runa 'j\ns\nq' --fish;           rc_is 0; has 'FAKE setup.sh --dotfiles --shell=fish'
+runa 'j\ns\nq' --zsh;            rc_is 0; has 'FAKE setup.sh --dotfiles --shell=zsh'
+runa 'j\ns\nq' --ambos;          rc_is 0; has 'FAKE setup.sh --dotfiles --shell=ambos'
+runa 'j\ns\nq' --both;           rc_is 0; has 'FAKE setup.sh --dotfiles --shell=ambos'
+runa 'j\ns\nq' --zsh --fish;     rc_is 0; has 'FAKE setup.sh --dotfiles --shell=ambos'
+runa 'j\ns\nq' --fish --zsh;     rc_is 0; has 'FAKE setup.sh --dotfiles --shell=ambos'
+runa 'j\ns\nq' --shell=fish;     rc_is 0; has 'FAKE setup.sh --dotfiles --shell=fish'
+runa 'j\ns\nq' --shell=ambos;    rc_is 0; has 'FAKE setup.sh --dotfiles --shell=ambos'
+# sem opção nada muda: o setup.sh continua perguntando
+run 'j\ns\nq'; has 'FAKE setup.sh --dotfiles'; hasnt '--shell='
+# só o setup.sh recebe o shell: os outros scripts não
+runa 'jj\ns\nq' --fish;  has 'FAKE mirrors.sh'; hasnt 'mirrors.sh --shell'; hasnt 'mirrors.sh  --shell'
+runa 'jjj\ns\nq' --fish; has 'FAKE setup.sh --reverter-temas --shell=fish'
+# Setup completo: a opção Shell (linha 7) já vem com o valor da linha de comando e o comando mostrado leva o --shell=
+runa '\nrs\nq' --fish;   has 'Shell'; has '‹ opção (fish) ›'; has '$ bash setup.sh --sem-encerrar --shell=fish'; has 'FAKE setup.sh --sem-encerrar --shell=fish'
+runa '\nr\nq' --ambos;   has '‹ opção (ambos) ›'
+# girar a opção: opção(fish) → zsh → fish → ambos → opção(fish); o --shell= do submenu vale e não duplica
+runa '\njjjjjjj\nrs\nq' --fish;       has 'FAKE setup.sh --sem-encerrar --shell=zsh'; hasnt '--shell=zsh --shell='
+runa '\njjjjjjj\n\n\nrs\nq' --fish;  has 'FAKE setup.sh --sem-encerrar --shell=ambos'; hasnt '--shell=ambos --shell='
+runa '\njjjjjjj\n\n\n\nrs\nq' --fish; has 'FAKE setup.sh --sem-encerrar --shell=fish'
+# sem opção na linha de comando: perguntar (nada no comando) → zsh → fish → ambos
+runa '\nq' ;                         has '‹ perguntar ›'
+run  '\nrs\nq';                      hasnt '--shell='
+run  '\njjjjjjj\nrs\nq';             has 'FAKE setup.sh --sem-encerrar --shell=zsh'
+run  '\njjjjjjj\n\nrs\nq';           has 'FAKE setup.sh --sem-encerrar --shell=fish'
+run  '\njjjjjjj\n\n\nrs\nq';         has 'FAKE setup.sh --sem-encerrar --shell=ambos'
 
 ((fail)) && exit 1
 echo "menu.test.sh: ok"

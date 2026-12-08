@@ -17,7 +17,7 @@ curl -fsSL https://raw.githubusercontent.com/V0LtagE1z/Minhas-Paradas/<branch>/m
 
 | Caminho | Para que serve |
 | ------- | -------------- |
-| `setup.sh` | O script principal: cria o usuário `gustavo`, instala pacotes, locales, oh-my-zsh, powerlevel10k, plugins, Kitty e fontes, aplica os dotfiles e copia os wallpapers. Funciona em distros de desktop, WSL, proot e Termux (veja "Gerenciadores e ambientes") |
+| `setup.sh` | O script principal: cria o usuário `gustavo`, instala pacotes, locales, o shell que você escolher (zsh com oh-my-zsh e powerlevel10k, fish com Oh My Fish, ou os dois; veja "Shell: zsh, fish ou ambos"), Kitty e fontes, aplica os dotfiles e copia os wallpapers. Funciona em distros de desktop, WSL, proot e Termux (veja "Gerenciadores e ambientes") |
 | `mirrors.sh` | Ranqueia os mirrors de novo, quando você quiser, sem refazer o resto. É só um atalho para `bash setup.sh --mirrors` (veja "Ranquear os mirrors de novo") |
 | `menu.sh` | Menu em tela cheia (TUI) com um menu pai (**Instalação e configuração** e **Backup**): detecta o sistema, mostra só o que funciona nele (ou tudo, com o que não funciona em vermelho fraco), tem submenus de opções (simular, repos, driver...) para o setup, a NVIDIA, o OXWM e o Caelestia, pede "Tem certeza", executa o script e volta ao menu; também reinicia, desliga (não no Termux nem no proot) e fecha o terminal; roda também sem clonar, por `curl ... \| bash`, baixando só o script do item escolhido (veja "Menu") |
 | `backup-disco.sh` | Limpa o sistema, faz o backup bit a bit de um disco inteiro (`ddrescue` + `zstd`, no live boot) e restaura. Interativo, escolhe os discos por número com modelo e serial; é o passo a passo do guia de backup de SSD (veja "Backup de discos") |
@@ -30,6 +30,7 @@ curl -fsSL https://raw.githubusercontent.com/V0LtagE1z/Minhas-Paradas/<branch>/m
 | `tests/alarm-rootfs.test.sh` | Teste da instalação do Arch no `proot-distro` (Termux) com um GnuPG de verdade e chaves de teste: só instala o rootfs do Arch Linux ARM com assinatura válida da chave fixada; recusa arquivo adulterado, assinatura de outra chave, chave expirada, `.sig` ausente e keyserver fora do ar; confere também x86_64, arquitetura sem suporte, `--dry-run` e a limpeza do download. O keyserver, o `curl` e o `proot-distro` são de mentira; não usa a rede |
 | `tests/dotfiles.test.sh` | Teste do `setup.sh --dotfiles` e `--wallpapers` com um `curl` de mentira que serve os arquivos desta pasta: confere as URLs, o que é baixado, o backup `.bak`, a pasta dos wallpapers (Imagens ou Pictures) e os erros; roda num `HOME` temporário |
 | `tests/gentoo.test.sh` | Teste do suporte ao Gentoo no `setup.sh`, com um `emerge` de mentira e um `PATH` sem `apt-get`, `dnf`, `zypper`, `pacman`, `apk`, `git` e `curl`: a lista de atoms do `--dry-run`, o aviso e o HOME intacto quando falta `git`/`curl`, a recusa de rodar como root e de `--mirrors`/`--reverter-temas`, e a mensagem antiga sem `emerge`; não instala nada |
+| `tests/shells.test.sh` | Teste da escolha de shell no `setup.sh`, em `--dry-run` com um `apt-get` e um `emerge` de mentira: só zsh (o padrão, sem mudança), só fish (pacotes, `useradd`, shell do root, Oh My Fish, tema e plugins, dotfiles do zsh pulados), ambos (o zsh fica como shell de login), valor inválido, o proot que promove fish a ambos e a lista de atoms do Gentoo; mais uma execução real e offline de `--dotfiles --shell=fish` que aplica o `config.fish` do repo (um repo git local faz o papel do GitHub), guarda o antigo em `.bak`, não repete o backup na segunda rodada e abre o fish com o arquivo (como `nobody`, via `setpriv`, se o teste roda como root); não usa a rede |
 | `tests/oxwm-zig.test.sh` | Teste do `oxwm-setup.sh`: `--dry-run` em cada família de distro e arquitetura (URL e SHA-256 do tarball, commit fixado do OXWM, aviso de atualização antes de qualquer instalação, ordem dos passos, nada de AUR) e execução de verdade com `curl`, `sudo`, `git` e `pacman` de mentira numa pasta temporária (`OXWM_PREFIX`; o `git` de mentira também responde ao `ls-remote`): instala o Zig, compila com o caminho completo mesmo com outro `zig` no `PATH`, não baixa de novo e aborta com SHA-256 errado; não usa a rede nem escreve fora da pasta temporária |
 | `tests/nvidia.test.sh` | Teste do `nvidia.sh` carregado com `source` e os ganchos `NVSH_*` numa pasta temporária: mesclagem dos parâmetros do kernel, edição do GRUB e do Limine em `--dry-run`, a recusa do `--proprietary` no Arch, a mensagem de cancelamento, o shebang/bit de execução e a leitura de um `/boot` 700 (com `sudo` de mentira); não instala nada e não lê o `/boot` de verdade |
 | `nvidia.sh` | Detecta a GPU NVIDIA e instala o driver (open ou legado 580xx; proprietário só fora do Arch), com modeset, initramfs e PRIME. É independente do `setup.sh` (veja "nvidia.sh") |
@@ -46,6 +47,7 @@ Arquivos de cada pasta:
 | Arquivo | Onde existe | O que é |
 | ------- | ----------- | ------- |
 | `.zshrc` | `Distro Normal/`, `Distro Proot/`, `Termux/` | Configuração do zsh: `fastfetch` ao abrir, oh-my-zsh (plugins `git`, `zsh-autosuggestions`, `fast-syntax-highlighting`, `zsh-history-substring-search`, `fzf`, `history`, `dirhistory`), `zoxide` no lugar do `cd`, `LANG=pt_BR.UTF-8` e `LC_MESSAGES=en_US.UTF-8`. Autosugestão aceita com Ctrl+Espaço ou Ctrl+F, e as setas ↑↓ buscam no histórico pelo trecho digitado. No proot, quando o root abre um shell, ele pergunta se quer atualizar o sistema e repassa a sessão para o `gustavo` |
+| `config.fish` | `Distro Normal/` | Porte do `.zshrc` para o fish (veja "Shell: zsh, fish ou ambos"): `fastfetch` ao abrir, saudação do fish desligada, `LANG`/`LC_MESSAGES`, `EDITOR`/`VISUAL=micro`, `zoxide` no lugar do `cd`, autosugestão em cinza aceita com Ctrl+Espaço, `fzf` |
 | `.p10k.zsh` | `Distro Normal/`, `Distro Proot/`, `Termux/` | Configuração do prompt powerlevel10k |
 | `.p10k-ascii.zsh` | `Distro Normal/` | Versão só ASCII do prompt, usada quando `TERM=linux` (console sem fontes especiais) |
 | `.zsh_history` | `Termux/` | Histórico de comandos do Termux guardado no repo. O `setup.sh` **não** o aplica (só copia `.zshrc` e `.p10k.zsh`) |
@@ -69,6 +71,12 @@ Ou, sem clonar nada, abra o menu e escolha o que rodar (ele baixa só o script d
 
 ```
 curl -fsSL https://raw.githubusercontent.com/V0LtagE1z/Minhas-Paradas/main/menu.sh | bash
+```
+
+Para já escolher o shell, passe `--zsh`, `--fish` ou `--ambos` ao menu (veja "Menu"):
+
+```
+curl -fsSL https://raw.githubusercontent.com/V0LtagE1z/Minhas-Paradas/main/menu.sh | bash -s -- --fish
 ```
 
 Já com o repo clonado, `bash menu.sh` abre o mesmo menu. Como rodar o `setup.sh` depende do ambiente:
@@ -122,6 +130,7 @@ Opções de linha de comando (`bash setup.sh --help` lista todas):
 | `--dotfiles` | Só aplica os dotfiles (`.zshrc`, `.p10k.zsh`, `kitty.conf`) no `HOME` de quem roda, com backup `.bak`; sem pacotes, sem usuário (veja "Só os dotfiles") |
 | `--wallpapers` | Só copia a pasta `Wallpapers/` do repo para `Imagens/Wallpapers` ou `Pictures/Wallpapers` do `HOME` de quem roda; não sobrescreve (veja "Wallpapers") |
 | `--clonar-repo` | Pega os dotfiles clonando o repo em `REPO_DIR`, em vez de baixar só os arquivos necessários |
+| `--shell=zsh\|fish\|ambos` | Qual shell instalar (veja "Shell: zsh, fish ou ambos"); sem a opção o script pergunta no começo, e sem terminal fica o zsh |
 | `--temas-minecraft` / `--sem-temas-minecraft` | Instala os temas Minecraft sem perguntar / não instala e não pergunta |
 | `--reverter-temas` | Desfaz os temas Minecraft e sai |
 | `--mirrors` | Só ranqueia os mirrors de novo (como `FORCE_MIRRORS=1`) e sai; é o que o `mirrors.sh` chama |
@@ -137,6 +146,8 @@ Variáveis de ambiente (valor padrão em negrito, quando existe):
 | `REPO_URL` | Repositório dos dotfiles (**`https://github.com/V0LtagE1z/Minhas-Paradas.git`**); os arquivos são baixados de `raw.githubusercontent.com` com base nele, então só vale para repositórios do GitHub (outro host cai no clone) |
 | `DOTFILES_REF` (**main**) | Branch, tag ou commit de onde saem os dotfiles; o `menu.sh` repassa o `MENU_REF` |
 | `DOTFILES_CLONE=1`, `REPO_DIR` | Clonam o repo em `REPO_DIR` (**`~/Minhas-Paradas`**) para pegar os dotfiles de lá (o mesmo que `--clonar-repo`) |
+| `SETUP_SHELL` (**ask**) | `zsh`, `fish`, `ambos` ou `ask`, o mesmo que `--shell=` |
+| `FISH_OMF_THEME` (**bobthefish**), `FISH_OMF_PLUGINS` (**nenhum**), `OMF_INSTALL_URL` | Oh My Fish: tema (`default` mantém o que vem com ele e não instala nada); plugins separados por espaço (`FISH_OMF_PLUGINS="fzf z"`); de onde sai o instalador oficial |
 | `FORCE_PROOT=1`, `FORCE_ALARM_PROOT=1` | Forçam o modo proot (o segundo também marca Arch Linux ARM) |
 | `FORCE_WSL=1` ou `0` | Força o modo WSL ou desliga a detecção dele |
 | `WSL_SET_DEFAULT_USER` (**1**) | `0` não mexe no `/etc/wsl.conf` |
@@ -167,6 +178,31 @@ No Gentoo o `setup.sh` **não roda o `emerge`**: USE flags, keywords e o `world`
 Não cria usuário, não gera locales, não mexe em sudo, GRUB, Plymouth nem mirrors; `--mirrors` e `--reverter-temas` são recusados. **Rode como usuário normal** (como root o script recusa). O shell não é trocado: no fim ele mostra `chsh -s $(command -v zsh)`.
 
 `bash setup.sh --dry-run` mostra a lista e tudo o que seria aplicado; `bash setup.sh --dotfiles` aplica só os dotfiles. Um pacote novo em `PACKAGES` só entra na lista se tiver uma linha em `GENTOO_ATOM`, no começo do `setup.sh` (senão o script avisa). **Validação:** testado com `--dry-run`, com um `emerge` de mentira (`tests/gentoo.test.sh`) e **num Gentoo de verdade (OpenRC), como usuário normal**: reconheceu o `emerge`, imprimiu a lista, clonou oh-my-zsh, powerlevel10k e os plugins, copiou os dotfiles, o `kitty.conf` e os wallpapers, definiu o `EDITOR` e baixou as 4 fontes MesloLGS NF. O `emerge -avnp` com a lista resolveu os 9 atoms (16 pacotes no plano, 8 deles binários) e a segunda rodada do script não mudou nada. **Não testado:** a instalação de verdade (sem `-p`), o Gentoo com systemd (o caminho do Gentoo não olha o init, mas não foi rodado lá), o aviso de falta de `git`/`curl` e a recusa de root num Gentoo real (só no teste automático).
+
+## Shell: zsh, fish ou ambos
+
+```bash
+bash setup.sh                    # pergunta no começo: 1) zsh  2) fish  3) ambos (sem terminal: zsh)
+bash setup.sh --shell=fish       # só o fish
+bash setup.sh --shell=ambos      # os dois
+FISH_OMF_PLUGINS="fzf" FISH_OMF_THEME=agnoster bash setup.sh --shell=fish
+```
+
+| Escolha | Instala | Framework | Dotfiles do repo | Shell de login (usuário e root) |
+| ------- | ------- | --------- | ---------------- | ------------------------------- |
+| `zsh` (padrão) | `zsh` | oh-my-zsh, powerlevel10k e os 3 plugins de sempre | `.zshrc`, `.p10k.zsh`... | zsh |
+| `fish` | `fish` (sem `zsh`) | Oh My Fish, com o tema `bobthefish` | nenhum (veja abaixo) | fish |
+| `ambos` | `zsh` e `fish` | os dois | os do zsh | **zsh**: o fish fica instalado e você entra nele digitando `fish` (ou `chsh -s $(command -v fish)`) |
+
+- **A pergunta vem logo no começo, antes de pedir o `sudo`** (a dos temas Minecraft vem depois), e a escolha é repassada para as fases seguintes por variável. Com `--dry-run` o script não pergunta e simula o zsh; use `--shell=fish` ou `--shell=ambos` para ver os outros planos.
+- **Oh My Fish:** usa o instalador oficial (`bin/install` do [oh-my-fish](https://github.com/oh-my-fish/oh-my-fish)) com `--noninteractive`, que escreve só o `~/.config/fish/conf.d/omf.fish` e não mexe no seu `config.fish`. Se `~/.local/share/omf` já existe, o script pula a instalação (não roda `omf update`). O tema e os plugins entram por `omf install`, e o que já está no `~/.config/omf/bundle` é pulado, então rodar de novo não repete nada. Plugins do `FISH_OMF_PLUGINS` com nome fora de letras, números e `. _ / : -` são ignorados com aviso.
+- **Sem plugins por padrão, de propósito.** O fish já traz autosugestão, realce de sintaxe e busca no histórico, que são o que `zsh-autosuggestions`, `fast-syntax-highlighting` e `zsh-history-substring-search` acrescentam ao zsh. O que você quiser a mais vai em `FISH_OMF_PLUGINS`.
+- **Config do fish (distro normal):** o repo tem o `Distro Normal/config.fish`, um porte do `.zshrc`, que vai para `~/.config/fish/config.fish` **com backup `.bak` se o seu for diferente** (igual ao `.zshrc`: a segunda rodada não muda nada). Ele carrega depois do `conf.d/omf.fish` do Oh My Fish. O que tem: `LANG=pt_BR.UTF-8` e `LC_MESSAGES=en_US.UTF-8`; `EDITOR`/`VISUAL=micro` (se ainda não definidos); a saudação do fish desligada e o `fastfetch` ao abrir (só se estiver instalado); `zoxide init fish --cmd cd` (o `cd` vira o do zoxide); a sugestão em cinza (`666666`), aceita com **Ctrl+Espaço** (o Ctrl+F já aceita por padrão no fish); e `fzf --fish` (Ctrl+T, Ctrl+R, Alt+C; a partir do fzf 0.48, em versão mais antiga o bloco é ignorado). **Não portado**, porque o fish já faz ou não tem equivalente direto: o powerlevel10k (use `omf theme` ou `fish_config prompt`; o `bobthefish` usa a mesma fonte MesloLGS NF), os aliases do plugin `git` do oh-my-zsh (no fish use `abbr`) e o limite de 20 caracteres da autosugestão. Autosugestão, realce de sintaxe, busca no histórico com ↑/↓ e Alt+←/→ (histórico de pastas) já vêm no fish.
+- **Config do fish (Termux e proot):** o `.zshrc` deles faz detecção de ambiente e oferece atualizar o sistema, e isso não foi portado (não dá para testar aqui). Nesses dois o script cria só o `~/.config/fish/conf.d/minhas-paradas.fish`, com `EDITOR`/`VISUAL=micro`, `zoxide` e `fzf`; esse arquivo nunca é sobrescrito, é seu depois de criado.
+- **No proot, `fish` vira `ambos`** (com aviso): o `.zshrc` do root é quem repassa a sessão para o `gustavo` e oferece atualizar o sistema, e isso não tem equivalente no fish.
+- **Termux e Gentoo** seguem a escolha: no Termux o `chsh` vai para o shell de login; no Gentoo a lista do `emerge` ganha `app-shells/fish` (e perde `app-shells/zsh` se for só fish).
+- **`--dotfiles --shell=fish`** só aplica o `config.fish` (os dotfiles do zsh não se aplicam); com `--shell=ambos` aplica os dois. Sem `--shell`, `--dotfiles` continua sendo só do zsh.
+- **No menu**, a escolha também sai por opção de linha de comando (`--zsh`, `--fish`, `--ambos`) e por uma opção **Shell** no submenu do Setup completo (veja "Menu").
 
 ## Usuário gustavo (distros de desktop)
 
@@ -233,6 +269,27 @@ Um menu em tela cheia (TUI, em bash puro, sem instalar nada): caixas de bordas a
 | `q` | Volta um nível: do submenu para a tela, da tela para o menu pai; no menu pai, sai do menu |
 
 Dentro de um submenu: `Enter` ou `←` `→` mudam o valor da opção selecionada, `r` roda com o que está marcado e `q` volta. O comando exato que vai rodar aparece numa caixa embaixo e muda a cada tecla. A primeira opção é sempre a simulação (`--dry-run`), desligada por padrão; se ela estiver ligada, o comando roda sem pedir "Tem certeza".
+
+### Escolher o shell por opção (`--zsh`, `--fish`, `--ambos`)
+
+```bash
+bash menu.sh --fish                    # o que o menu rodar do setup.sh usa o fish
+bash menu.sh --zsh --fish              # os dois (o mesmo que --ambos)
+curl -fsSL https://raw.githubusercontent.com/V0LtagE1z/Minhas-Paradas/main/menu.sh | bash -s -- --ambos
+bash menu.sh --help
+```
+
+| Opção | Efeito |
+| ----- | ------ |
+| `--zsh` | `--shell=zsh` no `setup.sh` |
+| `--fish` | `--shell=fish` |
+| `--ambos` (ou `--both`) | `--shell=ambos`; `--zsh --fish` juntos dão o mesmo |
+| `--shell=zsh\|fish\|ambos` | O mesmo, numa opção só |
+| `-h`, `--help` | Mostra o uso e sai (não precisa de terminal) |
+
+- **Vale para o que o menu roda do `setup.sh`**: o Setup completo, o "Dotfiles: só aplicar" e o "Reverter temas Minecraft" (neste último o shell não tem efeito). Os outros scripts (mirrors, NVIDIA, OXWM, Caelestia, backups) não recebem nada.
+- **O Setup completo ganha uma opção Shell** (a última do submenu): `perguntar` (o `setup.sh` pergunta no terminal; sem terminal, zsh), `zsh`, `fish` ou `ambos`. Com `--fish` etc. o primeiro valor vira `opção (fish)`, e escolher um valor ali vale mais que a opção de linha de comando. O comando mostrado embaixo já leva o `--shell=`.
+- **Sem nenhuma opção o menu se comporta como antes.** Opção desconhecida encerra com erro (código 2) e mostra o uso.
 
 Menu pai: **Instalação e configuração** abre a tela com os itens abaixo; **Backup** abre a tela da tabela seguinte.
 
@@ -322,7 +379,7 @@ DOTFILES_REF=<commit> bash setup.sh --dotfiles
 
 Baixa só os arquivos do seu ambiente (o mesmo conjunto da etapa 6 e 7 de "O que o script faz") e copia para o `HOME` de quem roda, com backup `.bak` do que for diferente (veja "Backups"). Não instala pacote, não cria usuário e não pede `sudo`.
 
-- **Supõe o zsh, o oh-my-zsh e o powerlevel10k já instalados**; o `.zshrc` carrega os dois. Numa máquina nova, rode o setup completo.
+- **Supõe o zsh, o oh-my-zsh e o powerlevel10k já instalados**; o `.zshrc` carrega os dois. Numa máquina nova, rode o setup completo. Com `--shell=fish` só aplica o `config.fish` (veja "Shell: zsh, fish ou ambos").
 - **Rode como o usuário que vai usar os arquivos.** Como root o script recusa, exceto no proot (onde o root também recebe os dotfiles). `--dry-run` é aceito como root.
 - **Um arquivo que falha ao baixar** (sem rede, ref inexistente) gera um aviso com a URL e aparece na lista de falhas no fim; o arquivo que já estava no `HOME` não é tocado.
 - `--clonar-repo` clona o repo em `REPO_DIR` e copia de lá, em vez de baixar arquivo por arquivo.
@@ -464,19 +521,20 @@ Nas distros de desktop, as etapas 1 a 3 rodam como root; depois o script cria o 
 **Kernel do CachyOS (só Fedora x86_64 de desktop, depois de tudo e antes dos temas Minecraft):** pergunta se você quer o kernel do CachyOS (padrão: não; sem terminal a etapa é pulada). Se aceitar (ou com `--kernel-cachyos`), habilita o COPR `bieszczaders/kernel-cachyos` (ou `bieszczaders/kernel-cachyos-lto` nas variantes `-lto`) e instala `kernel-cachyos` e `kernel-cachyos-devel-matched`, a receita do [CachyOS/copr-linux-cachyos](https://github.com/CachyOS/copr-linux-cachyos). O kernel novo entra ao lado do kernel do Fedora, que continua no menu do GRUB. O script confere antes: CPU com x86-64-v3 (v2 nas variantes `-lts`, `-lts-lto` e `-server`), nada de Silverblue/Kinoite (rpm-ostree) e Secure Boot desligado (com ele ligado o kernel só inicia se a chave estiver no MOK; `--kernel-cachyos` ignora o aviso). Com SELinux ligado roda `setsebool -P domain_kernel_load_modules on`. **NVIDIA:** o COPR não oferece mais módulos pré-compilados; use RPM Fusion (`akmod-nvidia`) ou Negativo17 e confira com `modinfo nvidia` no kernel novo. Não tira snapshot: um kernel a mais não precisa dele, e o antigo segue no menu. Reinicie e confira com `uname -r`.
 
 1. Detecta o gerenciador de pacotes: `pkg` (Termux), `apt`, `zypper`, `dnf`, `pacman`, `apk` (Alpine e postmarketOS; veja a seção própria) ou `emerge` (Gentoo, que só lista os pacotes; veja a seção própria).
-2. Instala `zsh git curl fastfetch micro fzf zoxide`. Um pacote indisponível não interrompe o script, só aparece na lista de falhas no final.
+2. Pergunta (ou lê de `--shell`) qual shell instalar e instala `git curl fastfetch micro fzf zoxide` mais `zsh`, `fish` ou os dois (veja "Shell: zsh, fish ou ambos"; sem `--shell` e sem terminal, `zsh`). Um pacote indisponível não interrompe o script, só aparece na lista de falhas no final.
 3. **Só em distros** (no WSL, sem `kitty` e `fontconfig`; veja a seção do WSL):
    - Instala `kitty` e `fontconfig`.
    - Gera os locales `pt_BR.UTF-8` e `en_US.UTF-8` do sistema e grava `LANG=pt_BR.UTF-8` e `LC_MESSAGES=en_US.UTF-8` em `/etc/locale.conf`. Arch e Debian/Ubuntu usam o `/etc/locale.gen` com `locale-gen` (Debian/Ubuntu instalam antes o pacote `locales`); Fedora instala `glibc-langpack-en` e `glibc-langpack-pt`; openSUSE instala `glibc-locale`; Alpine/postmarketOS (musl) instala `musl-locales` e grava em `/etc/profile.d/10-setup-locale.sh` (veja a seção do Alpine). No Debian/Ubuntu o `/etc/default/locale` também recebe as duas chaves (é o que o login lê). Só `LANG` e `LC_MESSAGES` são tocados: as outras linhas do arquivo ficam, e a cópia original vai para `<arquivo>.setup.bak`. `SKIP_LOCALES=1` pula a etapa; `SYS_LANG` e `SYS_LC_MESSAGES` trocam os valores.
 4. No Arch/CachyOS, instala o `paru` (pelo repositório ou compilando o `paru` do AUR). O `paru-bin` não é usado: ele é pré-compilado e quebra (`libalpm.so.15: cannot open shared object file`) quando o pacman sobe de versão. Se já houver um `paru` que não executa, o script remove o `paru-bin` e recompila.
-5. Clona o oh-my-zsh, o powerlevel10k (em `~/powerlevel10k`) e os plugins `zsh-autosuggestions`, `fast-syntax-highlighting` e `zsh-history-substring-search`.
+5. Se o zsh foi escolhido, clona o oh-my-zsh, o powerlevel10k (em `~/powerlevel10k`) e os plugins `zsh-autosuggestions`, `fast-syntax-highlighting` e `zsh-history-substring-search`. Se o fish foi escolhido, instala o Oh My Fish (instalador oficial), o tema `bobthefish` e os plugins de `FISH_OMF_PLUGINS`.
 6. Baixa os dotfiles do repo, **só os arquivos necessários** (um `curl` por arquivo, de `raw.githubusercontent.com`; sem `curl`/`wget`, ou com `--clonar-repo`, clona o repo em `~/Minhas-Paradas`), e copia para o `$HOME`, cada ambiente da sua pasta:
    - Termux: `Termux/.zshrc` e `Termux/.p10k.zsh`.
    - Proot: `Distro Proot/.zshrc` e `.p10k.zsh`.
    - Distros de desktop: `Distro Normal/.zshrc`, `.p10k.zsh` e `.p10k-ascii.zsh`.
+   - Com o fish escolhido: `Distro Normal/config.fish` para `~/.config/fish/config.fish` (com backup `.bak`); no Termux e no proot, em vez disso, o `conf.d/minhas-paradas.fish` (veja "Shell: zsh, fish ou ambos").
 7. **Só em distros:** baixa e copia `.config/kitty/kitty.conf` para `~/.config/kitty/kitty.conf` e copia os wallpapers (seção "Wallpapers").
-8. Define `EDITOR` e `VISUAL` como `micro` em `~/.zshenv`, se ainda não estiverem definidos.
-9. Troca o shell padrão para o zsh. Nas distros de desktop e no proot isso já foi feito com `usermod -s` para o `gustavo` e para o root.
+8. Define `EDITOR` e `VISUAL` como `micro` em `~/.zshenv`, se ainda não estiverem definidos (só com o zsh; no fish isso vai no `config.fish` da etapa 6).
+9. Troca o shell padrão para o zsh (ou para o fish, se só ele foi escolhido). Nas distros de desktop e no proot isso já foi feito com `usermod -s` para o `gustavo` e para o root.
 10. Instala a fonte MesloLGS NF:
     - Termux: baixa só a Regular, como `~/.termux/font.ttf`.
     - Distros: baixa Regular, Bold, Italic e Bold Italic (do repo `romkatv/powerlevel10k-media`) para `~/.local/share/fonts/MesloLGS-NF` e atualiza o cache com `fc-cache`.
@@ -693,6 +751,7 @@ A `0.1.0` não tem tag: é só o ponto de partida do changelog, sem PR nem commi
 - O backup do Termux (`Backup_Termux.sh` e `Backup-Restore.sh`) foi testado com `tar`, `zstd` e `pv` de verdade, mas numa árvore de Termux de mentira num Linux comum; **nunca rodou num Termux real** (aparelho, `termux-setup-storage`, `pkg install zstd`, o `usr` de verdade). Faça um backup e um `Backup-Restore.sh --dry-run` antes de confiar nele. O restore **não apaga** o que foi instalado depois do backup (os arquivos novos continuam lá, e o banco do `dpkg` volta ao de antes) e não guarda o estado atual: se a extração falhar no meio, o Termux fica misturado. Ele também leva junto o Arch do `proot-distro` (que mora dentro de `usr`), o que pode pesar vários GB.
 - Os dotfiles são baixados de `raw.githubusercontent.com` sem checksum, e da `main` por padrão (`DOTFILES_REF` fixa um commit). Sem rede para o GitHub o setup não aplica os dotfiles; só o aviso aparece.
 - O `setup.sh` não copia o `Termux/.zsh_history` nem os temas `*.auto.conf` do Kitty; só `.zshrc`, `.p10k.zsh` e o `kitty.conf`.
+- O suporte ao fish (`--shell=fish` ou `ambos`) foi escrito e testado em `--dry-run` e, de verdade, só a fase do usuário num Ubuntu com o fish 3.7 (Oh My Fish, tema `bobthefish`, plugin `z`, segunda rodada sem repetir nada, o fish abrindo sem erro e com `EDITOR=micro`). Não foram testados: o `useradd`/`usermod` com o fish como shell de login numa distro de verdade, o Termux e o Gentoo com fish, o `fzf --fish`, o `zoxide init fish` e o `fastfetch` do `config.fish` (não estavam instalados nesse teste; os blocos são protegidos por `type -q`), o ramo do fish 4 (`bind ctrl-space`; só o do fish 3.x foi exercitado) e o `config.fish` fora da distro normal. O `config.fish` é um porte só do essencial do `.zshrc` da Distro Normal (sem p10k, sem os aliases do plugin `git`); o do Termux e o do proot não foram portados. O Oh My Fish usa a versão estável mais recente (canal `stable`) e não é atualizado pelo script.
 - O suporte ao `apk` não foi testado num Alpine ou postmarketOS de verdade (veja "Validação" na seção do Alpine). Wolfi e Chimera são recusados de propósito.
 - Os temas Minecraft e o `--reverter-temas` foram validados com `--dry-run` e com testes em arquivos de exemplo (instalar, reverter e comparar com os originais: `/etc/default/grub`, `mkinitcpio.conf` e `/etc/grub.d`), mas não num boot de verdade. Teste primeiro no Arch com GRUB; Fedora, Debian e Ubuntu só foram escritos a partir da documentação dos dois temas.
 - Encerrar a sessão fecha o shell (ou o terminal) que chamou o script; não faz logout da sessão gráfica.
