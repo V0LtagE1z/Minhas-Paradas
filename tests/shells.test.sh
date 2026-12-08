@@ -24,7 +24,7 @@ hasnt() { ! grep -qF -- "$1" <<<"$out" || { echo "FALHOU: não devia ter \"$1\""
 run apt
 has 'Shell(s): zsh (shell de login: zsh)'
 has 'apt-get install -y zsh'; hasnt 'apt-get install -y fish'
-has 'oh-my-zsh, powerlevel10k e plugins prontos'; hasnt 'Oh My Fish'; hasnt 'minhas-paradas.fish'
+has 'oh-my-zsh, powerlevel10k e plugins prontos'; hasnt 'Oh My Fish'; hasnt 'config.fish'
 
 # 2. --shell=fish: fish no lugar do zsh, em todos os pontos (pacotes, usuário, root, frameworks, dotfiles).
 run apt --shell=fish
@@ -34,7 +34,7 @@ has 'useradd -m -d /home/gustavo -s /usr/bin/fish'
 has 'usermod -s /usr/bin/fish root'
 has 'baixaria o instalador do Oh My Fish'
 has "fish -c 'omf install bobthefish'"; has "fish -c 'omf theme bobthefish'"
-has 'minhas-paradas.fish'
+has 'Distro%20Normal/config.fish'
 has 'zsh não escolhido: dotfiles do zsh pulados'
 hasnt 'oh-my-zsh'; hasnt '.p10k.zsh'; hasnt '.zshenv'; hasnt '/usr/bin/zsh'
 
@@ -75,10 +75,11 @@ has 'emerge -avn app-shells/zsh dev-vcs/git net-misc/curl app-misc/fastfetch app
 
 # 8. --dotfiles com fish: só a config do fish (os dotfiles do zsh não se aplicam).
 run apt --shell=fish --dotfiles
-has 'zsh não escolhido: dotfiles do zsh pulados'; has 'minhas-paradas.fish'
+has 'zsh não escolhido: dotfiles do zsh pulados'; has 'config.fish'
 
-# 9. De verdade (sem --dry-run, sem rede): --dotfiles --shell=fish cria o conf.d do fish e, na segunda vez, não o sobrescreve.
-# Como root o script recusa a fase real; roda como "nobody" se houver o setpriv. FORCE_WSL=1 desliga o kitty.conf (que baixaria da rede).
+# 9. De verdade (sem --dry-run, sem rede): --dotfiles --shell=fish aplica o config.fish do repo (um repo git local faz o papel
+# do GitHub), com backup .bak do que já existia, e na segunda vez não faz nada. Como root o script recusa a fase real; roda
+# como "nobody" se houver o setpriv. FORCE_WSL=1 desliga o kitty.conf (que baixaria da rede).
 U=()
 if [[ $EUID -eq 0 ]]; then
   if command -v setpriv >/dev/null; then U=(setpriv --reuid=65534 --regid=65534 --clear-groups); else U=(skip); fi
@@ -86,17 +87,31 @@ fi
 if [[ ${U[0]:-} == skip ]]; then
   echo "pulado: como root e sem setpriv não dá para rodar a fase real"
 else
-  mkdir -p "$tmp/home2"; chmod 777 "$tmp/home2"
-  conf="$tmp/home2/.config/fish/conf.d/minhas-paradas.fish"
-  real() { out=$(${U[@]+"${U[@]}"} env FORCE_WSL=1 HOME="$tmp/home2" PATH="$tmp/apt:$tmp/bin" bash "$tmp/setup.sh" --dotfiles --shell=fish 2>&1 </dev/null | sed 's/\x1b\[[0-9;]*m//g'); }
+  mkdir -p "$tmp/home2/.config/fish" "$tmp/fakerepo/Distro Normal"; chmod -R 777 "$tmp/home2" "$tmp/fakerepo"
+  cp "$repo/Distro Normal/config.fish" "$tmp/fakerepo/Distro Normal/"
+  git -C "$tmp/fakerepo" init -q && git -C "$tmp/fakerepo" add -A \
+    && git -C "$tmp/fakerepo" -c user.name=t -c user.email=t@t commit -q -m t || { echo "FALHOU: não montou o repo de teste"; fail=1; }
+  chmod -R a+rX "$tmp/fakerepo"; [[ $EUID -ne 0 ]] || chown -R 65534:65534 "$tmp/fakerepo"   # o git recusa clonar repo de outro dono
+  conf="$tmp/home2/.config/fish/config.fish"
+  echo '# o meu config antigo' > "$conf"; chmod 666 "$conf"
+  real() { out=$(${U[@]+"${U[@]}"} env FORCE_WSL=1 HOME="$tmp/home2" PATH="$tmp/apt:$tmp/bin" REPO_URL="file://$tmp/fakerepo" REPO_DIR="$tmp/home2/repo" \
+    bash "$tmp/setup.sh" --dotfiles --shell=fish 2>&1 </dev/null | sed 's/\x1b\[[0-9;]*m//g'); }
   real
-  [[ -f $conf ]] || { echo "FALHOU: não criou $conf"; echo "$out" | tail -8; fail=1; }
-  grep -q 'set -q EDITOR; or set -gx EDITOR micro' "$conf" 2>/dev/null || { echo "FALHOU: o conf.d do fish não define o EDITOR"; fail=1; }
+  has 'copiado:'
+  grep -q 'zoxide init fish --cmd cd' "$conf" 2>/dev/null || { echo "FALHOU: o config.fish do repo não foi aplicado"; echo "$out" | tail -8; fail=1; }
+  grep -q 'set -g fish_greeting' "$conf" 2>/dev/null || { echo "FALHOU: faltou o fish_greeting no config.fish"; fail=1; }
+  grep -q '# o meu config antigo' "$conf.bak" 2>/dev/null || { echo "FALHOU: não guardou o config.fish antigo em .bak"; fail=1; }
+  [[ ! -e $tmp/home2/.config/fish/conf.d/minhas-paradas.fish ]] || { echo "FALHOU: criou o conf.d além do config.fish"; fail=1; }
   [[ ! -e $tmp/home2/.zshrc ]] || { echo "FALHOU: --shell=fish copiou o .zshrc"; fail=1; }
-  echo '# editado por mim' >> "$conf" 2>/dev/null || true
   real
-  has 'já existe, mantido'
-  grep -q '# editado por mim' "$conf" 2>/dev/null || { echo "FALHOU: sobrescreveu o conf.d que já existia"; fail=1; }
+  has 'já é igual ao do repo'
+  [[ ! -e $conf.bak.1 ]] || { echo "FALHOU: fez outro backup sem mudança"; fail=1; }
+  # o fish aceita o arquivo: sem erro de sintaxe e com a saudação vazia (só se o fish estiver instalado)
+  if command -v fish >/dev/null; then
+    fish -n "$repo/Distro Normal/config.fish" || { echo "FALHOU: config.fish com erro de sintaxe"; fail=1; }
+    g=$(HOME="$tmp/home2" XDG_CONFIG_HOME="$tmp/home2/.config" fish -ic 'echo "[$fish_greeting][$EDITOR][$LC_MESSAGES]"' 2>&1)
+    [[ $g == *'[][micro][en_US.UTF-8]'* ]] || { echo "FALHOU: fish -ic devolveu: $g"; fail=1; }
+  fi
 fi
 
 if ((fail)); then echo "tests/shells.test.sh: FALHOU"; exit 1; fi

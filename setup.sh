@@ -384,7 +384,7 @@ Uso: bash setup.sh [--dry-run]
   --sem-temas-minecraft   não instala e não pergunta pelos temas Minecraft
   --reverter-temas        desfaz os temas Minecraft (GRUB + Plymouth) e sai; não faz mais nada
   --mirrors               só ranqueia os mirrors de novo (como FORCE_MIRRORS=1) e sai; o mesmo que bash mirrors.sh
-  --dotfiles              só aplica os dotfiles (.zshrc, .p10k.zsh, kitty.conf) no HOME de quem roda, com backup .bak; sem pacotes, sem usuário
+  --dotfiles              só aplica os dotfiles (.zshrc, .p10k.zsh, config.fish, kitty.conf) no HOME de quem roda, com backup .bak; sem pacotes, sem usuário
   --wallpapers            só copia a pasta Wallpapers/ do repo para Imagens/Wallpapers ou Pictures/Wallpapers (a pasta de imagens que o sistema usa) de quem roda; não sobrescreve
   --clonar-repo           pega os dotfiles clonando o repo em REPO_DIR, em vez de baixar só os arquivos necessários
   --shell=zsh|fish|ambos  qual shell instalar (zsh: oh-my-zsh + powerlevel10k; fish: Oh My Fish); sem a opção, pergunta no começo (sem terminal: zsh)
@@ -2207,11 +2207,19 @@ omf_install() {  # theme|package nome pasta-de-config-do-omf
   fi
 }
 
-# Config do fish que acompanha os pacotes do script: EDITOR/VISUAL=micro e a integração do zoxide e do fzf
-# (no zsh isso vem do .zshrc do repo; o repo não tem config do fish). Arquivo próprio em conf.d, que nunca é
-# sobrescrito: se existir, é seu.
+# Config do fish. Distro normal: o config.fish do repo ("Distro Normal/config.fish", porte do .zshrc) vai para
+# ~/.config/fish/config.fish, com backup .bak se o seu for diferente (igual ao .zshrc). Termux e proot não têm
+# config.fish no repo (o .zshrc deles faz detecção de ambiente e atualização do sistema, que não foi portada):
+# lá o script cria só um arquivo próprio em conf.d (EDITOR/VISUAL=micro, zoxide e fzf), que nunca é sobrescrito.
 deploy_fish_config() {
-  local conf="${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/minhas-paradas.fish"
+  local dir="${XDG_CONFIG_HOME:-$HOME/.config}/fish"
+  if [[ $PM != pkg ]] && ! ((PROOT)); then
+    dotfiles_prepare
+    run mkdir -p "$dir"
+    if dotfile_src "$DIR_DISTRO/config.fish"; then backup_and_copy "$DOT_SRC" "$dir/config.fish"; fi
+    return 0
+  fi
+  local conf="$dir/conf.d/minhas-paradas.fish"
   if [[ -e $conf ]]; then log "$conf já existe, mantido"; return 0; fi
   if ((DRY_RUN)); then log "criaria $conf (EDITOR/VISUAL=micro, zoxide e fzf)"; return 0; fi
   mkdir -p "${conf%/*}"
@@ -2296,7 +2304,7 @@ dotfile_src() {
 
 deploy_dotfiles() {
   # Os dotfiles do repo são do zsh (.zshrc e .p10k.zsh); só com fish eles não servem para nada.
-  if ! want_zsh; then log "zsh não escolhido: dotfiles do zsh pulados (o fish usa a config criada por deploy_fish_config)"; return 0; fi
+  if ! want_zsh; then log "zsh não escolhido: dotfiles do zsh pulados (o fish usa o config.fish, aplicado por deploy_fish_config)"; return 0; fi
   dotfiles_prepare
 
   # Termux, proot e distro normal têm dotfiles diferentes, cada um na sua subpasta.
@@ -2381,7 +2389,7 @@ deploy_wallpapers() {
 }
 
 ensure_editor() {
-  want_zsh || return 0   # no fish o EDITOR vem do conf.d (deploy_fish_config)
+  want_zsh || return 0   # no fish o EDITOR vem do config.fish (deploy_fish_config)
   # Vai no ~/.zshenv (e não no .zshrc) para o .zshrc continuar idêntico ao do repo.
   # Se você preferir manter isso no repo, ponha o export no .zshrc e apague esta função.
   local f
