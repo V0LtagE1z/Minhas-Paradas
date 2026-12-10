@@ -10,8 +10,6 @@
 
 local modkey = "Mod4" -- Super
 local alt = "Mod1"
-local ctrl = "Control"
-local shift = "Shift"
 
 -- Comando do atalho Super+C: app nativo do Claude (pacote claude-desktop).
 -- Se ele já estiver aberto, apps Electron costumam só trazer a janela existente.
@@ -50,7 +48,7 @@ local colors = {
 -------------------------------------------------------------------------------
 oxwm.set_terminal("kitty")
 oxwm.set_modkey(modkey) -- Super+botão esquerdo = mover, Super+botão direito = redimensionar
-oxwm.set_tags({ "1", "2", "3", "4", "5", "6", "7", "8", "mus", "com", "todo", "sys" })
+oxwm.set_tags({ "1", "2", "3", "4", "5", "6", "7", "8", "Spot", "Disc" })
 oxwm.set_floating_position("center")
 
 oxwm.border.set_width(2)
@@ -59,7 +57,7 @@ oxwm.border.set_unfocused_color(colors.grey)
 
 oxwm.gaps.set_smart(true)
 oxwm.gaps.set_inner(5, 5)
-oxwm.gaps.set_outer(5, 5)
+oxwm.gaps.set_outer(10, 10)
 
 oxwm.set_layout_symbol("tiling", "[T]")
 oxwm.set_layout_symbol("normie", "[F]")
@@ -80,7 +78,7 @@ oxwm.rule.add({ class = "pwvucontrol", floating = true })
 -------------------------------------------------------------------------------
 -- Barra
 -------------------------------------------------------------------------------
-oxwm.bar.set_font("JetBrainsMono Nerd Font:style=Bold:size=10")
+oxwm.bar.set_font("JetBrainsMono Nerd Font:style=Bold:size=11")
 oxwm.bar.set_blocks({
     oxwm.bar.block.ram({
         format = "Ram: {used}/{total} GB",
@@ -149,8 +147,8 @@ oxwm.key.bind({ modkey, ctrl }, "Left", oxwm.tag.view_previous())
 -- "Workspaces especiais" -> tags 9-12
 oxwm.key.bind({ modkey }, "M", oxwm.tag.view(8)) -- música
 oxwm.key.bind({ modkey }, "D", oxwm.tag.view(9)) -- comunicação
-oxwm.key.bind({ modkey }, "R", oxwm.tag.view(10)) -- todo
-oxwm.key.bind({ ctrl, shift }, "Escape", oxwm.tag.view(11)) -- monitor do sistema
+--oxwm.key.bind({ modkey }, "R", oxwm.tag.view(10)) -- todo
+--oxwm.key.bind({ ctrl, shift }, "Escape", oxwm.tag.view(11)) -- monitor do sistema
 
 -------------------------------------------------------------------------------
 -- Ações de janela
@@ -188,7 +186,7 @@ oxwm.key.bind({ modkey, alt }, "Right", oxwm.set_master_factor(5))
 oxwm.key.bind({ modkey }, "Return", oxwm.spawn_terminal()) -- kitty
 oxwm.key.bind({ modkey }, "W", sh("flock -n /tmp/zen.lock zen-browser || true"))
 oxwm.key.bind({ modkey }, "C", sh(claude_cmd)) -- Claude
-oxwm.key.bind({ modkey, alt }, "C", oxwm.spawn({ "kitty", "micro" })) -- editor (era Super+C)
+oxwm.key.bind({ modkey }, "I", oxwm.spawn("vscodium")) -- editor
 oxwm.key.bind({ modkey }, "E", oxwm.spawn("thunar"))
 oxwm.key.bind({ ctrl, alt }, "V", oxwm.spawn("pwvucontrol"))
 
@@ -252,7 +250,7 @@ once("nm-applet", "nm-applet")
 once("xcape", 'xcape -e "Super_L=Super_L|space"')
 once("clipmenud", "clipmenud")
 once("xss-lock", "xss-lock --transfer-sleep-lock -- i3lock -n -c 1e1e2e")
-once("btop", "kitty --class sysmon --name sysmon btop") -- vai para a tag "sys"
+-- once("btop", "kitty --class sysmon --name sysmon btop") -- vai para a tag "sys"
 -- Descomente e ajuste o que quiser:
 -- once("picom", "picom")
 -- once("spotify", "spotify")
