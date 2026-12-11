@@ -154,6 +154,7 @@ case " $SYS_ID $SYS_LIKE " in   # família: o ID_LIKE cobre as derivadas (Endeav
   *" fedora "*|*" rhel "*) FAM=fedora ;;
   *" suse "*|*" opensuse "*) FAM=suse ;;
   *" alpine "*) FAM=alpine ;;
+  *" gentoo "*) FAM=gentoo ;;
   *) FAM=other; [[ -e ${ARCH_RELEASE_FILE:-/etc/arch-release} ]] && FAM=arch ;;   # imagem sem os-release (ALARM no proot)
 esac
 ((IS_TERMUX)) && FAM=termux
@@ -192,6 +193,7 @@ run_script() {  # script [VAR=valor | args...] — roda como filho: um die/exit 
     mirrors.sh) deps+=(setup.sh) ;;
     oxwm-setup.sh) deps+=(.config/oxwm/config.lua) ;;
     caelestia-setup.sh) deps+=(.config/caelestia/hypr-vars.lua .config/caelestia/hypr-user.lua .config/caelestia/shell.json) ;;
+    mango-setup.sh) deps+=(.config/mango/config.conf) ;;
   esac
   need "${deps[@]}" || return 0
   [[ -f $DIR/$s ]] || { echo "[erro] não achei $DIR/$s"; return; }
@@ -227,10 +229,11 @@ pause() { printf '\nEnter para voltar ao menu... '; read -r -u 3 _ || exit 0; }
 # O que não funciona neste sistema (a condição, avaliada com eval, falha) só entra no menu com "Mostrar todas as opções":
 # em vermelho, com o motivo na descrição, e sem rodar. AV é 1 se funciona aqui e 0 se não.
 SHOWALL=0
-# Telas: root (menu pai) → install (o menu de instalação) e backup. q volta para o pai; no pai, sai.
-# MENU_START (root, install ou backup) existe só para o teste abrir direto numa tela.
-case ${MENU_START:-root} in install|backup) SCREEN=$MENU_START ;; *) SCREEN=root ;; esac
-ROOTSEL=0   # item do menu pai de onde se entrou: é onde a seleção volta
+# Telas: root (menu pai) → install (o menu de instalação) → wm (os gerenciadores de janela), e root → backup. q volta
+# uma tela; no pai, sai. MENU_START (root, install, wm ou backup) existe só para o teste abrir direto numa tela.
+# Um gerenciador novo é uma linha "item" na tela wm e uma função sub_<nome>.
+case ${MENU_START:-root} in install|wm|backup) SCREEN=$MENU_START ;; *) SCREEN=root ;; esac
+STK=()   # de onde se entrou, "tela:item", para o q voltar à tela e ao item certos
 LBL=(); DESC=(); CONF=(); CMD=(); AV=(); WHY=()
 item() {
   local ok=1; eval "$1" || ok=0
@@ -251,6 +254,10 @@ build_menu() {
       item can_disk "Nem no WSL, Termux nem proot" "Restaurar backup do disco" "SOBRESCREVE um disco inteiro;|rode no live boot (SystemRescue)" "" "sub:bk_restaurar"
       item '((IS_TERMUX))' "só no Termux" "Termux: fazer backup" "home e usr em .tar.zst, em|~/storage/shared/Documents" "" "sub:tm_backup"
       item '((IS_TERMUX))' "só no Termux" "Termux: restaurar backup" "SOBRESCREVE home e usr com um|backup do Termux" "" "sub:tm_restaurar" ;;
+    wm)
+      item '((DESKTOP))' "não roda no Termux nem proot" "OXWM: instalar configuração" "Escolha as opções (startx, login)|e instale a config. do OXWM" "" "sub:oxwm"
+      item '((DESKTOP))' "não roda no Termux nem proot" "Caelestia: instalar + atalhos" "Escolha as opções e instale o|Caelestia, ou só a config (Arch)" "" "sub:caelestia"
+      item '((DESKTOP))' "não roda no Termux nem proot" "MangoWC: instalar + config" "Escolha as opções e instale o|MangoWC (Arch, Fedora, Gentoo)" "" "sub:mango" ;;
     *)
       item true "" "Setup completo" "Escolha as opções e rode o setup|(simular, repos, temas...)" "" "sub:setup"
       item true "" "Dotfiles: só aplicar" "Baixa e aplica .zshrc, p10k,|config.fish, kitty.conf (.bak)" "aplicar só os dotfiles" "run_script setup.sh --dotfiles"
@@ -258,8 +265,7 @@ build_menu() {
       item can_themes "Nem no WSL, Termux, proot-distro, Alpine" "Reverter temas Minecraft" "Desfaz os temas Minecraft|(GRUB + Plymouth)" "reverter os temas Minecraft" "run_script setup.sh --reverter-temas"
       item can_nvidia "$nv_why" "NVIDIA: detectar GPU" "Detecta a GPU e o ambiente|(só leitura)" "" "run_script nvidia.sh"
       item can_nvidia_install "$nv_why" "NVIDIA: instalar driver" "Escolha as opções e instale o|driver NVIDIA (simular, PRIME...)" "" "sub:nvidia"
-      item '((DESKTOP))' "não roda no Termux nem proot" "OXWM: instalar configuração" "Escolha as opções (startx, login)|e instale a config. do OXWM" "" "sub:oxwm"
-      item '((DESKTOP))' "não roda no Termux nem proot" "Caelestia: instalar + atalhos" "Escolha as opções e instale o|Caelestia, ou só a config (Arch)" "" "sub:caelestia"
+      item '((DESKTOP))' "não roda no Termux nem proot" "Gerenciadores de janela" "OXWM, Caelestia e MangoWC:|instalar e aplicar a config." "" "screen:wm"
       ;;
   esac
   NINST=${#LBL[@]}
@@ -321,7 +327,7 @@ draw() {
   if ((${AV[sel]})); then d1=${DESC[sel]%%|*}; d2=${DESC[sel]#*|}; else d1="Não funciona nesse sistema:"; d2=${WHY[sel]}; fi
   paint "$(
     layout $((N + 9))   # 3 caixas (N itens + 2 bordas cada, +2 linhas de descrição) + a linha de teclas
-    case $SCREEN in root) box_top "Minhas-Paradas" ;; install) box_top "Instalação" ;; *) box_top "Backup" ;; esac
+    case $SCREEN in root) box_top "Minhas-Paradas" ;; install) box_top "Instalação" ;; wm) box_top "Gerenciadores de janela" ;; *) box_top "Backup" ;; esac
     for ((i = 0; i < NINST; i++)); do box_row "${LBL[i]}" $((i == sel)) $((!${AV[i]})); done
     box_bottom
     box_top "Sistema"
@@ -450,6 +456,15 @@ sub_caelestia() {
   fi
 }
 
+sub_mango() {
+  sub_reset; SUB_SCRIPT=mango-setup.sh; SUB_CONF="instalar o MangoWC"
+  sopt "Simular (dry-run)" "Mostra o que seria feito|sem alterar nada" "não|sim" "-|--dry-run"
+  case $FAM in   # só Arch (AUR), Fedora (Terra) e Gentoo (lista os passos) têm pacote; nas outras, só a config
+    arch|fedora|gentoo) sopt "O que fazer" "Instala tudo (Gentoo: só lista)|ou só aplica a config" "instalar tudo|só config" "-|--sem-sistema" ;;
+    *) sopt "O que fazer" "Sem pacote do MangoWC aqui:|só a config" "só config" "--sem-sistema" ;;
+  esac
+}
+
 # Backup de disco (backup-disco.sh): os discos e partições o próprio script lista e pergunta, com modelo e serial, porque
 # escolher um disco que será sobrescrito não cabe numa opção que gira de valor. Aqui só entram as opções do comando.
 sub_bk_limpar() {
@@ -558,7 +573,7 @@ while :; do
     enter|' ')
       ((${AV[sel]})) || continue   # em vermelho: não funciona aqui (a descrição diz por quê)
       if [[ ${CMD[sel]} == toggle_all ]]; then toggle_all; continue; fi
-      if [[ ${CMD[sel]} == screen:* ]]; then ROOTSEL=$sel; SCREEN=${CMD[sel]#screen:}; build_menu; sel=0; continue; fi
+      if [[ ${CMD[sel]} == screen:* ]]; then STK+=("$SCREEN:$sel"); SCREEN=${CMD[sel]#screen:}; build_menu; sel=0; continue; fi
       if [[ ${CMD[sel]} == sub:* ]]; then   # submenu: as opções e o "Tem certeza" ficam lá dentro
         TITLE=${LBL[sel]}
         "sub_${CMD[sel]#sub:}"
@@ -572,6 +587,9 @@ while :; do
       ${CMD[sel]}
       pause
       alt_on ;;
-    q) [[ $SCREEN == root ]] && exit 0; SCREEN=root; build_menu; sel=$ROOTSEL ;;
+    q) [[ $SCREEN == root ]] && exit 0
+       if ((${#STK[@]})); then back=${STK[${#STK[@]}-1]}; unset "STK[${#STK[@]}-1]"; SCREEN=${back%%:*}; sel=${back##*:}
+       else SCREEN=root; sel=0; fi   # aberto direto numa tela (teste): volta ao pai
+       build_menu ;;
   esac
 done

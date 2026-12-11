@@ -19,13 +19,14 @@ curl -fsSL https://raw.githubusercontent.com/V0LtagE1z/Minhas-Paradas/<branch>/m
 | ------- | -------------- |
 | `setup.sh` | O script principal: cria o usuário `gustavo`, instala pacotes, locales, o shell que você escolher (zsh com oh-my-zsh e powerlevel10k, fish com Oh My Fish, ou os dois; veja "Shell: zsh, fish ou ambos"), Kitty e fontes, aplica os dotfiles e copia os wallpapers. Funciona em distros de desktop, WSL, proot e Termux (veja "Gerenciadores e ambientes") |
 | `mirrors.sh` | Ranqueia os mirrors de novo, quando você quiser, sem refazer o resto. É só um atalho para `bash setup.sh --mirrors` (veja "Ranquear os mirrors de novo") |
-| `menu.sh` | Menu em tela cheia (TUI) com um menu pai (**Instalação e configuração** e **Backup**): detecta o sistema, mostra só o que funciona nele (ou tudo, com o que não funciona em vermelho fraco), tem submenus de opções (simular, repos, driver...) para o setup, a NVIDIA, o OXWM e o Caelestia, pede "Tem certeza", executa o script e volta ao menu; também reinicia, desliga (não no Termux nem no proot) e fecha o terminal; roda também sem clonar, por `curl ... \| bash`, baixando só o script do item escolhido (veja "Menu") |
+| `menu.sh` | Menu em tela cheia (TUI) com um menu pai (**Instalação e configuração** e **Backup**): detecta o sistema, mostra só o que funciona nele (ou tudo, com o que não funciona em vermelho fraco), tem submenus de opções (simular, repos, driver...) para o setup, a NVIDIA e a tela **Gerenciadores de janela** (OXWM, Caelestia e MangoWC), pede "Tem certeza", executa o script e volta ao menu; também reinicia, desliga (não no Termux nem no proot) e fecha o terminal; roda também sem clonar, por `curl ... \| bash`, baixando só o script do item escolhido (veja "Menu") |
 | `backup-disco.sh` | Limpa o sistema, faz o backup bit a bit de um disco inteiro (`ddrescue` + `zstd`, no live boot) e restaura. Interativo, escolhe os discos por número com modelo e serial; é o passo a passo do guia de backup de SSD (veja "Backup de discos") |
 | `criar-tags.sh` | Cria as tags git `vX.Y.Z` que faltam, lendo o `CHANGELOG.md` (a tag vai no commit de merge do PR citado em cada versão). Com `--enviar`, também dá o `git push origin --tags` (veja "Versões e tags") |
 | `tests/criar-tags.test.sh` | Teste do `criar-tags.sh` num repo git temporário com merges falsos e um CHANGELOG de mentira: a tag certa de cada versão (o PR #5 não cai no #50), commit citado, PR ainda não mesclado, `--dry-run`, segunda execução, `--enviar` para um remoto local e clone raso; não usa a rede nem mexe no repo de verdade |
 | `tests/backup-disco.test.sh` | Teste do `backup-disco.sh` com `lsblk`, `findmnt`, `ddrescue`, `zstd`, `dd` e `snapper` de mentira que só registram as chamadas: confere a ordem do guia, as travas (disco montado ou com swap, FAT32, log antigo, setores ruins, destino menor, caminho digitado, ids do snapper) e o `--dry-run`; não toca em nenhum disco |
 | `tests/termux-backup.test.sh` | Teste do `Backup_Termux.sh` e do `Backup-Restore.sh` com `tar` e `zstd` de verdade (e `pv`, se houver) numa árvore de Termux de mentira num diretório temporário: o que entra e o que fica de fora, `.partial` nunca fica, arquitetura, arquivo truncado, escolha do backup, confirmação e `--dry-run`; nada fora do diretório temporário é lido ou escrito |
 | `tests/menu.test.sh` | Teste do `menu.sh` com scripts de mentira, teclas lidas de um arquivo e um `curl` de mentira (rota sem clone); confere também que a caixa fica centrada; não altera o sistema |
+| `tests/mango.test.sh` | Teste do `mango-setup.sh` com `pacman`, `paru`, `dnf`, `rpm` e `sudo` de mentira num `HOME` temporário (Arch e derivada, Fedora com e sem o Terra, Gentoo sem rodar o `emerge`, distro sem pacote, `--sem-sistema`, `--dry-run`, backup do config, aviso do wallpaper); não instala nada |
 | `tests/caelestia.test.sh` | Teste do `caelestia-setup.sh` com `pacman`, `paru` e `caelestia` de mentira num `HOME` temporário (ordem das chamadas, backup, `--so-atalhos`, erros) e dos dois `.lua`, carregados com o `lupa` (Python) contra uma API `hl` de mentira; não instala nada |
 | `tests/alarm-rootfs.test.sh` | Teste da instalação do Arch no `proot-distro` (Termux) com um GnuPG de verdade e chaves de teste: só instala o rootfs do Arch Linux ARM com assinatura válida da chave fixada; recusa arquivo adulterado, assinatura de outra chave, chave expirada, `.sig` ausente e keyserver fora do ar; confere também x86_64, arquitetura sem suporte, `--dry-run` e a limpeza do download. O keyserver, o `curl` e o `proot-distro` são de mentira; não usa a rede |
 | `tests/dotfiles.test.sh` | Teste do `setup.sh --dotfiles` e `--wallpapers` com um `curl` de mentira que serve os arquivos desta pasta: confere as URLs, o que é baixado, o backup `.bak`, a pasta dos wallpapers (Imagens ou Pictures) e os erros; roda num `HOME` temporário |
@@ -35,8 +36,9 @@ curl -fsSL https://raw.githubusercontent.com/V0LtagE1z/Minhas-Paradas/<branch>/m
 | `tests/nvidia.test.sh` | Teste do `nvidia.sh` carregado com `source` e os ganchos `NVSH_*` numa pasta temporária: mesclagem dos parâmetros do kernel, edição do GRUB e do Limine em `--dry-run`, a recusa do `--proprietary` no Arch, a mensagem de cancelamento, o shebang/bit de execução e a leitura de um `/boot` 700 (com `sudo` de mentira); não instala nada e não lê o `/boot` de verdade |
 | `nvidia.sh` | Detecta a GPU NVIDIA e instala o driver (open ou legado 580xx; proprietário só fora do Arch), com modeset, initramfs e PRIME. É independente do `setup.sh` (veja "nvidia.sh") |
 | `caelestia-setup.sh` | Instala o Caelestia (shell + Hyprland) com o instalador oficial e aplica a sua config, copiando `.config/caelestia/` (`hypr-vars.lua`, `hypr-user.lua` e `shell.json`; veja "Caelestia") |
+| `mango-setup.sh` | Instala o MangoWC (compositor Wayland; pacote `mangowm`) no Arch (AUR), no Fedora (repositório Terra) e, no Gentoo, só lista os passos; instala as ferramentas que o config usa e aplica o `.config/mango/config.conf` (veja "MangoWC") |
 | `oxwm-setup.sh` | Compila o OXWM (gerenciador de janelas X11) com o Zig 0.16.0 do tarball oficial e instala a configuração dele, migrada do Caelestia/Hyprland; lê o `.config/oxwm/config.lua` (veja "OXWM") |
-| `.config/` | Configs no formato do `~/.config`: `kitty/` (terminal Kitty e temas claro/escuro, só distros de desktop), `oxwm/` (`config.lua` do OXWM) e `caelestia/` (a sua config do Caelestia, usada pelo `caelestia-setup.sh`) |
+| `.config/` | Configs no formato do `~/.config`: `kitty/` (terminal Kitty e temas claro/escuro, só distros de desktop), `oxwm/` (`config.lua` do OXWM), `caelestia/` (a sua config do Caelestia, usada pelo `caelestia-setup.sh`) e `mango/` (`config.conf` do MangoWC, usado pelo `mango-setup.sh`) |
 | `Distro Normal/` | Dotfiles para distros Linux de desktop |
 | `Distro Proot/` | Dotfiles para distros rodando em proot (proot-distro) |
 | `Termux/` | Dotfiles do Termux e os scripts de backup e restauração (veja "Backup do Termux") |
@@ -257,7 +259,7 @@ No `--dry-run`, com o `apk` instalado, o script roda `apk add --simulate` em cad
 bash menu.sh
 ```
 
-O menu abre num **menu pai** com duas telas: **Instalação e configuração** (tudo o que o menu já tinha: setup, dotfiles, mirrors, NVIDIA, OXWM, Caelestia) e **Backup** (limpeza, backup e restauração de discos; veja "Backup de discos"). `Enter` entra numa tela, `q` volta ao menu pai e, no menu pai, sai. As duas telas dividem a caixa "Sistema" (mostrar todas, reiniciar, desligar, fechar o terminal, sair). O item **Backup** só existe onde a tela teria o que mostrar: distro de desktop e Termux (no WSL e no proot ele some, ou aparece em vermelho no "mostrar todas").
+O menu abre num **menu pai** com duas telas: **Instalação e configuração** (setup, dotfiles, mirrors, NVIDIA e a tela **Gerenciadores de janela**, com OXWM, Caelestia e MangoWC) e **Backup** (limpeza, backup e restauração de discos; veja "Backup de discos"). `Enter` entra numa tela, `q` volta ao menu pai e, no menu pai, sai. As duas telas dividem a caixa "Sistema" (mostrar todas, reiniciar, desligar, fechar o terminal, sair). O item **Backup** só existe onde a tela teria o que mostrar: distro de desktop e Termux (no WSL e no proot ele some, ou aparece em vermelho no "mostrar todas").
 
 Um menu em tela cheia (TUI, em bash puro, sem instalar nada): caixas de bordas arredondadas, seleção destacada e confirmação antes do que altera o sistema. Cada item roda o script certo **como processo filho** e, quando ele termina (ou falha), mostra o código de saída e volta para a tela inicial. Como o `nmtui` e o `alsamixer`, o menu vive na **tela alternativa** do terminal: não pisca ao trocar de opção (cada quadro é desenhado por cima do anterior, sem limpar a tela) e, ao sair (`q`, "Sair do menu" ou Ctrl+C), o terminal volta exatamente como estava. O script escolhido roda na tela normal, então a saída dele fica no terminal e no scrollback; só o menu não deixa rastro. Para ver onde cada comando começa e termina, a saída vem entre um **título** (`━━ ▶ Setup completo ━━━━`, com o comando exato embaixo: `$ bash setup.sh --sem-encerrar`) e uma **linha de fim** com o resultado (`━━ ✔ setup.sh terminou (código 0) ━━━━`; `✖` se o código não for 0). Reiniciar e Desligar também mostram o título.
 
@@ -269,6 +271,14 @@ Um menu em tela cheia (TUI, em bash puro, sem instalar nada): caixas de bordas a
 | `q` | Volta um nível: do submenu para a tela, da tela para o menu pai; no menu pai, sai do menu |
 
 Dentro de um submenu: `Enter` ou `←` `→` mudam o valor da opção selecionada, `r` roda com o que está marcado e `q` volta. O comando exato que vai rodar aparece numa caixa embaixo e muda a cada tecla. A primeira opção é sempre a simulação (`--dry-run`), desligada por padrão; se ela estiver ligada, o comando roda sem pedir "Tem certeza".
+
+### Adicionar outro gerenciador de janela ao menu
+
+A tela **Gerenciadores de janela** (`MENU_START=wm` abre direto nela) tem uma linha `item` por gerenciador no `build_menu` do `menu.sh` e uma função `sub_<nome>` com as opções dele. Para um novo (por exemplo `river`):
+
+1. escreva o `river-setup.sh` (com `--dry-run`, `--sem-sistema`, no mesmo molde do `mango-setup.sh`) e a config em `.config/river/`;
+2. no `menu.sh`: uma linha `item '((DESKTOP))' "não roda no Termux nem proot" "River: instalar + config" "...|..." "" "sub:river"` na tela `wm`, a função `sub_river` (copie a `sub_mango`) e, no `run_script`, a linha `river-setup.sh) deps+=(.config/river/config)` para a rota sem clone baixar o config junto;
+3. no `tests/menu.test.sh`, o script de mentira na lista do começo e os casos da opção.
 
 ### Escolher o shell por opção (`--zsh`, `--fish`, `--ambos`)
 
@@ -689,6 +699,46 @@ O Caelestia lê esses arquivos por cima da config dele: o `hypr-vars.lua` devolv
 - **Para mudar algo**, edite o arquivo em `.config/caelestia/` do repo e rode `bash caelestia-setup.sh --so-atalhos`. Os nomes das chaves do `hypr-vars.lua` são os do `variables.lua` do Caelestia: uma chave errada é ignorada em silêncio, e o teste **não** confere isso.
 - **Testes:** `bash tests/caelestia.test.sh`.
 
+## MangoWC
+
+`mango-setup.sh` instala o [MangoWC](https://github.com/mangowm/mango) (compositor Wayland; o pacote se chama `mangowm`) e as ferramentas que o seu `.config/mango/config.conf` chama, e aplica o config em `~/.config/mango/config.conf`. Fica no menu em **Instalação e configuração → Gerenciadores de janela → MangoWC**, junto do OXWM e do Caelestia.
+
+```
+bash mango-setup.sh [--sem-sistema] [--dry-run]
+```
+
+| Opção | O que faz |
+| ----- | --------- |
+| `--sem-sistema` | Só copia o `config.conf`: sem pacotes e sem repositórios. É o único modo em distros sem pacote do MangoWC |
+| `--dry-run`, `-n` | Mostra o que seria feito (linhas `[dry]`) sem alterar nada |
+
+| Distro | O que o script faz |
+| ------ | ------------------ |
+| Arch e derivadas | `pacman -S --needed` nas ferramentas do config e `paru` ou `yay` para o `mangowm-git` (AUR). Sem nenhum dos dois, para com erro antes de instalar qualquer coisa |
+| Fedora (e derivadas) | Habilita o repositório [Terra](https://terra.fyralabs.com) se o `terra-release` ainda não existe (com o `--nogpgcheck` da documentação do Terra, só nessa instalação) e instala o `mangowm` e as ferramentas. A documentação do MangoWC só cita o Fedora; em derivadas o passo do Terra pode falhar |
+| Gentoo | **Não roda o `emerge`**: lista os passos (GURU, `package.accept_keywords` para `gui-libs/scenefx` e `gui-wm/mangowm`, `emerge gui-wm/mangowm`) e as ferramentas; só aplica o config |
+| Outras (Debian/Ubuntu, openSUSE, Alpine...) | Recusa, a não ser com `--sem-sistema`: compilar exige `wlroots` 0.19 e `scenefx` 0.4 compilados à mão |
+
+Depois do "Continuar?" o script instala o que a distro tem, lista o que não achou (`wlogout`, por exemplo, em algumas) e copia o config; o `config.conf` que já existe e difere vira `config.conf.bak-<data>_<hora>`, e um igual fica como está. Se o `Tom Clancy.jpg` (o wallpaper do autostart) não estiver em `Pictures/Wallpapers` ou `Imagens/Wallpapers`, avisa; `bash setup.sh --wallpapers` copia.
+
+**Dependências do `config.conf`** (nomes do Arch; é o que o `mango-setup.sh` instala):
+
+| Para | Pacotes |
+| ---- | ------- |
+| Aplicativos (Super+Enter, W, E, Ctrl+Alt+V) | `kitty`, `firefox`, `thunar`, `pwvucontrol` |
+| Launcher, emoji e clipboard (Super+Space, Super+., Super+V) | `rofi` (com suporte a Wayland: a partir da 2.0, ou `rofi-wayland` em distros com rofi antigo), `rofi-emoji`, `cliphist`, `wl-clipboard` |
+| Wallpaper (autostart) | `swaybg` |
+| Captura, cor e gravação | `grim`, `slurp`, `flameshot`, `hyprpicker`, `wf-recorder` |
+| Mídia, volume e brilho | `playerctl`, `wireplumber` (o `wpctl`), `brightnessctl` |
+| Sessão (Super+L, Ctrl+Alt+Del) | `swaylock`, `wlogout`, e `systemctl` (systemd) para o Super+Shift+L |
+
+**O script não instala** o `vscodium` (Super+I) nem o `claude-desktop` (Super+C): não estão nos repositórios oficiais. Sem eles, esses dois atalhos não abrem nada.
+
+**Pendências do `config.conf` que o script não corrige** (é o seu arquivo): (1) nada roda `wl-paste --watch cliphist store`, então o histórico do Super+V fica vazio; uma linha `exec_once=sh -c 'wl-paste --watch cliphist store'` resolve; (2) o `flameshot` no Wayland costuma precisar de um portal (`xdg-desktop-portal-wlr`) e não há nenhum no autostart; (3) o `monitor_rule` fixa `DP-1` em 1920x1080@75: numa tela com outro nome (a interna de notebook, `eDP-1`, ou `Virtual-1` numa VM) a regra não faz efeito; (4) o comentário do cabeçalho manda validar com `mango -c ... -p`, mas essa flag não consta na documentação que conferi: confirme com `mango -h` antes.
+
+- **Testes:** `bash tests/mango.test.sh`. O `mango-setup.sh` **nunca rodou num sistema com o MangoWC de verdade**: os nomes dos pacotes e o repositório Terra vêm da documentação do projeto, não de uma instalação.
+- **Em VM**, o MangoWC (wlroots 0.19 com scenefx) precisa de aceleração gráfica 3D no convidado (virtio-gpu com virgl no QEMU/virt-manager, ou 3D ligado no VMware); sem ela pode nem iniciar. Não testei isso.
+
 ## Backup de discos
 
 `backup-disco.sh` faz o backup bit a bit de um **disco inteiro** (tabela de partições, bootloader e dados) para um arquivo `.img.zst` e o restaura depois. É o passo a passo do guia "GUIA BACKUP E RESTAURAÇÃO SSD" (SystemRescue, `ddrescue` e `zstd`) em forma de script interativo. Pelo menu: **Backup**, no menu pai. Direto: `bash backup-disco.sh limpar|backup|restaurar [opções]`.
@@ -746,6 +796,7 @@ A `0.1.0` não tem tag: é só o ponto de partida do changelog, sem PR nem commi
 - O `emerge` (Gentoo) ainda não é suportado.
 - O `nvidia.sh` foi testado só com cenários simulados, sem hardware NVIDIA no desenvolvimento; só o Arch tem execução real prevista (Fedora, Ubuntu e Debian ficam em `--dry-run`). Rode `./nvidia.sh install --dry-run` e leia o plano antes de instalar.
 - O `oxwm-setup.sh` é para X11, compila um commit fixo do OXWM com o Zig 0.16.0 fixo (as atualizações do OXWM só entram quando você troca `OXWM_COMMIT`; se um commit novo exigir outro Zig, o build falha e o script para), e o `config.lua` espera o wallpaper e o `claude-desktop` do seu usuário. Nunca rodou de verdade aqui: o download do Zig e a compilação do OXWM não foram testados (veja o CHANGELOG).
+- O `mango-setup.sh` nunca rodou com o MangoWC de verdade (nomes de pacote e repositório Terra vêm da documentação do projeto); o Gentoo só recebe a lista de passos. Veja "MangoWC" para as pendências do `config.conf`.
 - O `caelestia-setup.sh` nunca rodou de verdade, e a URL do logo (jsDelivr) nem chegou a ser aberta no desenvolvimento (se o download falhar, o script só avisa) (sem Arch, `paru` nem Hyprland no desenvolvimento): foi testado com `pacman`, `paru` e `caelestia` de mentira, e os dois `.lua` só foram carregados contra uma API `hl` de mentira (o `shell.json` só teve o JSON validado). O `caelestia install` não tem opção documentada para rodar sem perguntas, então o script o deixa interativo. Só Arch e derivadas (fora delas, instale o Caelestia à mão e use `--so-atalhos`).
 - O `backup-disco.sh` foi testado só com `lsblk`, `findmnt`, `ddrescue`, `zstd`, `dd` e `snapper` de mentira (e o `lsblk` e o `findmnt` reais num sistema sem partições, só para conferir a leitura da saída). O `ddrescue`, o `zstd`, o `dd` e o `snapper` de verdade nunca rodaram com ele, nem com um disco real. O guia diz que o `fstrim` zera os blocos livres: isso depende do SSD (nem todo disco devolve zeros para blocos descartados), então o tamanho do backup comprimido não é garantido. Faça primeiro com `--dry-run` e, se der, com um disco pequeno ou uma pendrive.
 - O backup do Termux (`Backup_Termux.sh` e `Backup-Restore.sh`) foi testado com `tar`, `zstd` e `pv` de verdade, mas numa árvore de Termux de mentira num Linux comum; **nunca rodou num Termux real** (aparelho, `termux-setup-storage`, `pkg install zstd`, o `usr` de verdade). Faça um backup e um `Backup-Restore.sh --dry-run` antes de confiar nele. O restore **não apaga** o que foi instalado depois do backup (os arquivos novos continuam lá, e o banco do `dpkg` volta ao de antes) e não guarda o estado atual: se a extração falhar no meio, o Termux fica misturado. Ele também leva junto o Arch do `proot-distro` (que mora dentro de `usr`), o que pode pesar vários GB.
