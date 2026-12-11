@@ -4,7 +4,7 @@ Mudanças notáveis do `setup.sh` e do repositório. Formato inspirado em [Keep 
 
 ## [0.23.0] - 2026-12-11
 
-Branch `mangowc-menu-wm` (a data é a do dia em que a branch foi escrita; ajuste no merge). Sem PR: ele só abre depois que você testar a instalação em VMs com o MangoWC.
+Branch `mangowc-menu-wm`, PR #43.
 
 ### Adicionado
 
@@ -32,7 +32,7 @@ Branch `mangowc-menu-wm` (a data é a do dia em que a branch foi escrita; ajuste
 
 ## [0.22.0] - 2026-12-08
 
-Branch `shell-zsh-fish-escolha` (a data é a do dia em que a branch foi escrita; ajuste no merge).
+Branch `shell-zsh-fish-escolha`, PR #42.
 
 ### Adicionado
 
