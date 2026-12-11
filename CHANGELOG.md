@@ -2,6 +2,34 @@
 
 Mudanças notáveis do `setup.sh` e do repositório. Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Abaixo de 1.0.0 vale o item 4 do SemVer: novidades e mudanças de comportamento sobem o MINOR (`0.Y.0`) e só correções sobem o PATCH (`0.Y.Z`); a 1.0.0 fica para quando as opções, as variáveis de ambiente e o menu forem declarados estáveis. A data de cada versão é a do merge na `main`.
 
+## [0.23.0] - 2026-12-11
+
+Branch `mangowc-menu-wm` (a data é a do dia em que a branch foi escrita; ajuste no merge). Sem PR: ele só abre depois que você testar a instalação em VMs com o MangoWC.
+
+### Adicionado
+
+- **`mango-setup.sh`: instala o MangoWC e aplica o `.config/mango/config.conf`.** Arch e derivadas: `pacman -S --needed` nas ferramentas que o config chama e `paru` ou `yay` para o `mangowm-git` (AUR; sem helper, para antes de instalar qualquer coisa). Fedora: habilita o repositório Terra (se o `terra-release` não existe) e instala o `mangowm`. Gentoo: **não roda o `emerge`**; lista os passos (GURU, `package.accept_keywords`, `gui-wm/mangowm`). Outras distros: recusa, a não ser com `--sem-sistema` (só o config). `--dry-run`, pedido de confirmação, backup do config que já existe e difere (`config.conf.bak-<data>_<hora>`) e aviso se o wallpaper `Tom Clancy.jpg` do autostart não estiver em `Pictures/Wallpapers` ou `Imagens/Wallpapers`. Os pacotes que a distro não tem são listados, sem travar.
+- **Tela "Gerenciadores de janela" no menu** (Instalação e configuração → Gerenciadores de janela): OXWM, Caelestia e MangoWC num lugar só. Um gerenciador novo é uma linha `item` na tela `wm`, uma função `sub_<nome>` e a linha de dependências no `run_script` (README, "Adicionar outro gerenciador de janela ao menu"). `MENU_START=wm` abre direto nela (só para teste). O submenu do MangoWC tem a simulação e "instalar tudo | só config" (nas distros sem pacote, `--sem-sistema` já vem fixo).
+- **`menu.sh` reconhece o Gentoo** como família (`FAM=gentoo`), para o submenu do MangoWC oferecer a lista de passos lá.
+- **`tests/mango.test.sh`:** `pacman`, `paru`, `dnf`, `rpm` e `sudo` de mentira num `HOME` temporário: Arch e derivada (ordem pacman → paru, o que o pacman não tem só é listado), Fedora com e sem o Terra, Gentoo sem chamar o `emerge`, distro sem pacote, `--sem-sistema`, `--dry-run`, resposta "n", sem helper do AUR, mango já instalado, backup do config, aviso do wallpaper. Conferido quebrando o script de propósito (nome do pacote e `emerge` no Gentoo): o teste falha.
+- **`tests/menu.test.sh`:** casos da tela nova (o `q` volta uma tela por vez e ao item certo), do submenu do MangoWC em cada família, da rota sem clone (baixa só o `mango-setup.sh` e o `config.conf`), da tela em terminal estreito, e a verificação de que Termux e proot não mostram a tela.
+
+### Alterado
+
+- **O OXWM e o Caelestia saíram da lista da Instalação** e passaram para a tela nova: o item "Gerenciadores de janela" ocupa a posição do OXWM, e "Mostrar todas as opções", "Reiniciar", "Desligar", "Fechar este terminal" e "Sair do menu" sobem uma posição (as sequências de teclas do `tests/menu.test.sh` foram ajustadas).
+- **`q` volta ao lugar de onde se entrou** com uma pilha de telas (antes só havia um nível: Instalação e Backup voltavam ao pai).
+- README: seção "MangoWC" (opções, o que cada distro faz, tabela de dependências do `config.conf`, pendências), "Adicionar outro gerenciador de janela ao menu", linhas do `mango-setup.sh`, do `tests/mango.test.sh` e da pasta `.config/mango/` nas tabelas, e a limitação.
+
+### Testado e não testado
+
+- **Testado:** `bash -n` em `menu.sh` e `mango-setup.sh`; `tests/mango.test.sh` (passa, e falha quando o script é quebrado de propósito); `tests/menu.test.sh` com as mesmas duas causas de falha que a `main` já tinha (abaixo).
+- **Não testado:** o `mango-setup.sh` com o MangoWC de verdade. Os nomes (`mangowm-git`, `mangowm`, `gui-wm/mangowm`) e o repositório Terra vêm da documentação do projeto, que não consegui abrir por inteiro (a página do AUR e o Arch Wiki bloquearam a leitura). Nada foi instalado numa VM; **este é o teste que falta antes do PR**.
+
+### Já falhava na `main` (não alterado aqui)
+
+- **`tests/menu.test.sh`:** 22 falhas de "…" em terminal de 40 colunas, todas da mesma linha: o motivo "Nem no WSL, Termux, proot-distro, Alpine" do item "Reverter temas Minecraft" tem 40 caracteres e a caixa só comporta 34. Encurtar o texto resolve. Com o item "Gerenciadores de janela" ocupando uma posição a menos, uma sequência do teste no WSL passou a cair no "Mostrar todas" e a pegar essa mesma linha (uma falha a mais, mesma causa). Mais uma: um caso espera "Não funciona neste sistema" e o menu escreve "nesse sistema".
+- **`config.conf` do MangoWC** (README, "MangoWC"): o histórico do Super+V fica vazio (nada roda `wl-paste --watch cliphist store`), não há portal para o `flameshot`, o `monitor_rule` é do `DP-1`, e a flag `-p` do cabeçalho não consta na documentação.
+
 ## [0.22.0] - 2026-12-08
 
 Branch `shell-zsh-fish-escolha` (a data é a do dia em que a branch foi escrita; ajuste no merge).

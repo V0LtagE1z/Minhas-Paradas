@@ -5,7 +5,7 @@ set -u
 here=$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/fake" "$tmp/bin" "$tmp/Termux"
-for s in setup.sh mirrors.sh nvidia.sh oxwm-setup.sh caelestia-setup.sh backup-disco.sh Termux/Backup_Termux.sh Termux/Backup-Restore.sh; do
+for s in setup.sh mirrors.sh nvidia.sh oxwm-setup.sh caelestia-setup.sh mango-setup.sh backup-disco.sh Termux/Backup_Termux.sh Termux/Backup-Restore.sh; do
   # cada script de mentira mostra os argumentos e as variáveis que as opções do menu podem ligar
   printf '#!/usr/bin/env bash\necho "FAKE %s $*"\necho "ENV SKIP_MIRRORS=${SKIP_MIRRORS:-} SKIP_LOCALES=${SKIP_LOCALES:-} SKIP_TERMUX_UPGRADE=${SKIP_TERMUX_UPGRADE:-} WSL_INSTALL_GUI=${WSL_INSTALL_GUI:-}"\n' "$s" > "$tmp/$s"
 done
@@ -23,6 +23,7 @@ printf 'ID=fedora\n'                                        > "$tmp/os-fedora"
 printf 'ID=alpine\n'                                        > "$tmp/os-alpine"
 printf 'ID="opensuse-tumbleweed"\nID_LIKE="opensuse suse"\n' > "$tmp/os-suse"
 printf 'ID=void\n'                                          > "$tmp/os-void"
+printf 'ID=gentoo\n'                                        > "$tmp/os-gentoo"
 : > "$tmp/os-empty"   # os-release vazio: o menu não cai no /usr/lib/os-release do computador que roda o teste
 
 TERMUX=PREFIX=/data/data/com.termux/files/usr
@@ -38,8 +39,8 @@ hasnt() { ! grep -qF -- "$1" <<<"$out" || { echo "FALHOU: não devia ter \"$1\""
 
 # Estes testes abrem direto na tela de instalação (run põe MENU_START=install); o menu pai e o Backup têm testes mais abaixo.
 # Itens num Arch x86_64 de desktop: 0 Setup (submenu) | 1 Dotfiles | 2 mirrors | 3 reverter temas | 4 NVIDIA detectar | 5 NVIDIA instalar (submenu)
-#   | 6 OXWM (submenu) | 7 Caelestia (submenu)
-#   | 8 Mostrar todas as opções | 9 Reiniciar | 10 Desligar | 11 Fechar | 12 Sair
+#   | 6 Gerenciadores de janela (tela: 0 OXWM | 1 Caelestia | 2 MangoWC, cada um um submenu)
+#   | 7 Mostrar todas as opções | 8 Reiniciar | 9 Desligar | 10 Fechar | 11 Sair
 # Num submenu: Enter ou ←/→ mudam a opção, r roda, q volta; a primeira opção (a simulação) é a que começa selecionada.
 
 # Setup real: abre o submenu, r pede "Tem certeza" (s = sim); um filho que falha (código 3) não derruba o menu.
@@ -65,7 +66,7 @@ run '\n\nr\nq'; has 'FAKE setup.sh --sem-encerrar --dry-run'; hasnt 'Tem certeza
 run '\n\033[D\nq'; has 'bash setup.sh --sem-encerrar --dry-run'; hasnt 'FAKE setup.sh'
 # Dotfiles e mirrors: pedem "Tem certeza" direto; Reiniciar também, e n cancela sem reiniciar.
 run 'j\ns\nq'; has 'aplicar só os dotfiles'; has 'FAKE setup.sh --dotfiles'
-run 'jjjjjjjjj\nnq'; has 'reiniciar o computador'; hasnt 'FAKE reboot'
+run 'jjjjjjjj\nnq'; has 'reiniciar o computador'; hasnt 'FAKE reboot'
 
 # Centralizado: sem tty o menu lê COLUMNS/LINES. Terminal 100x40: a caixa (72 colunas) começa na coluna 14 (também a do submenu e a de
 # "Tem certeza"), as teclas ficam alinhadas com ela, e o menu (12 itens + 9 = 21 linhas) tem (40-21)/2 = 9 linhas em branco em cima.
@@ -137,23 +138,44 @@ run 'jjjjj\n\njj\nr\nq'; has 'FAKE nvidia.sh install --dry-run --dkms'
 run 'jjjjj\n\njjj\nr\nq'; has 'FAKE nvidia.sh install --dry-run --bootloader=grub'
 
 # ─── Submenus do OXWM e do Caelestia ───────────────────────────────────────────────────────────────────────────────────────────
-run 'jjjjjj\njj\nrs\nq'; has 'FAKE oxwm-setup.sh --dm=sddm'; has 'instalar a config. do OXWM'
-run 'jjjjjj\n\nj\nr\nq'; has 'FAKE oxwm-setup.sh --dry-run --startx'
+run 'jjjjjj\n\njj\nrs\nq'; has 'FAKE oxwm-setup.sh --dm=sddm'; has 'instalar a config. do OXWM'
+run 'jjjjjj\n\n\nj\nr\nq'; has 'FAKE oxwm-setup.sh --dry-run --startx'
 # Distro sem instalação de pacotes (void): o OXWM só copia a config do usuário, e a opção já vem fixa.
-run 'jjjj\nqq' OS_RELEASE_FILE="$tmp/os-void"; has 'bash oxwm-setup.sh --sem-sistema'
-run 'jjjjjjj\nrs\nq'; has 'FAKE caelestia-setup.sh'; has 'configurar o Caelestia'
-run 'jjjjjjj\nj\nrs\nq'; has 'FAKE caelestia-setup.sh --so-atalhos'    # Arch: instalar + config → só config
+run 'jjjj\n\nqq' OS_RELEASE_FILE="$tmp/os-void"; has 'bash oxwm-setup.sh --sem-sistema'
+run 'jjjjjj\nj\nrs\nq'; has 'FAKE caelestia-setup.sh'; has 'configurar o Caelestia'
+run 'jjjjjj\nj\nj\nrs\nq'; has 'FAKE caelestia-setup.sh --so-atalhos'    # Arch: instalar + config → só config
 # Fora do Arch o caelestia-setup.sh só sabe aplicar a config: --so-atalhos já vem fixo e a opção não gira.
-run 'jjjjjj\nqq' OS_RELEASE_FILE="$tmp/os-ubuntu"; has 'bash caelestia-setup.sh --so-atalhos'; hasnt 'instalar tudo'
+run 'jjjjj\nj\nqq' OS_RELEASE_FILE="$tmp/os-ubuntu"; has 'bash caelestia-setup.sh --so-atalhos'; hasnt 'instalar tudo'
+
+# ─── Tela "Gerenciadores de janela" e submenu do MangoWC ──────────────────────────────────────────────────────────
+# Abre direto (MENU_START=wm): 0 OXWM | 1 Caelestia | 2 MangoWC | 3 Mostrar todas | 4 Reiniciar | 5 Desligar | 6 Fechar | 7 Sair
+run 'q' MENU_START=wm; has 'Gerenciadores de janela'; has 'OXWM: instalar configuração'; has 'Caelestia: instalar + atalhos'; has 'MangoWC: instalar + config'; hasnt 'Setup completo'
+# q volta uma tela por vez: do WM para a instalação (no item de onde se entrou) e dali para o menu pai.
+run '\njjjjjj\nqq' MENU_START=
+[[ $(grep -c 'instalar e aplicar a config\.' <<<"$out") == 2 ]] || { echo "FALHOU: o q devia voltar da tela WM ao item Gerenciadores de janela (viu $(grep -c 'instalar e aplicar a config\.' <<<"$out") vezes a descrição, esperava 2)"; fail=1; }
+[[ $(grep -c 'q sair' <<<"$out") == 2 ]] || { echo "FALHOU: o segundo q devia voltar ao menu pai"; fail=1; }
+# MangoWC: a instalação real pede "Tem certeza"; a simulação, não; "só config" vira --sem-sistema.
+run 'jj\nrs\nq' MENU_START=wm; has 'instalar o MangoWC'; has 'FAKE mango-setup.sh'; hasnt '--sem-sistema'; hasnt '--dry-run'
+run 'jj\n\nr\nq' MENU_START=wm; has 'FAKE mango-setup.sh --dry-run'; hasnt 'Tem certeza'
+run 'jj\nj\nrs\nq' MENU_START=wm; has 'FAKE mango-setup.sh --sem-sistema'
+# Arch, Fedora e Gentoo têm o "instalar tudo"; nas outras distros o --sem-sistema já vem fixo e a opção não gira.
+for os in fedora gentoo; do run 'jj\nqq' MENU_START=wm OS_RELEASE_FILE="$tmp/os-$os"; has 'instalar tudo'; done
+run 'jj\nqq' MENU_START=wm OS_RELEASE_FILE="$tmp/os-ubuntu"; has 'bash mango-setup.sh --sem-sistema'; hasnt 'instalar tudo'
+# No Termux e no proot a tela e o item nem aparecem.
+for env in PREFIX=/data/data/com.termux/files/usr FORCE_PROOT=1; do run 'q' "$env"; hasnt 'Gerenciadores de janela'; hasnt 'MangoWC'; done
 
 # Terminal estreito (40 colunas, o Termux em pé): nenhum rótulo, valor ou descrição pode sair cortado ("…"), em nenhum sistema.
 # 12 teclas "j" passam por todas as linhas de cada tela (a seleção dá a volta), então todas as descrições são desenhadas.
 walk=jjjjjjjjjjjj
 for os in arch endeavour ubuntu fedora alpine suse void; do
   run "${walk}q" COLUMNS=40 OS_RELEASE_FILE="$tmp/os-$os"; hasnt '…'
-  for item in '' j jj jjj jjjj jjjjj jjjjjj jjjjjjj; do   # cada item do menu: abre (Enter, se for submenu), passa por todas as linhas e volta
+  for item in '' j jj jjj jjjj jjjjj jjjjjj; do   # cada item do menu: abre (Enter, se for submenu), passa por todas as linhas e volta
     run "${item}\n${walk}qq" COLUMNS=40 OS_RELEASE_FILE="$tmp/os-$os"; hasnt '…'
   done
+done
+for os in arch ubuntu fedora gentoo; do   # a tela dos gerenciadores de janela e o submenu de cada um
+  run "${walk}q" COLUMNS=40 MENU_START=wm OS_RELEASE_FILE="$tmp/os-$os"; hasnt '…'
+  for item in '' j jj; do run "${item}\n${walk}qq" COLUMNS=40 MENU_START=wm OS_RELEASE_FILE="$tmp/os-$os"; hasnt '…'; done
 done
 for env in "$TERMUX" KERNEL_RELEASE=5.15.153.1-microsoft-standard-WSL2 FORCE_PROOT=1; do
   run "${walk}q" COLUMNS=40 "$env" OS_RELEASE_FILE="$tmp/os-arch"; hasnt '…'
@@ -161,12 +183,12 @@ for env in "$TERMUX" KERNEL_RELEASE=5.15.153.1-microsoft-standard-WSL2 FORCE_PRO
 done
 
 # Mostrar todas as opções: o que não funciona neste sistema fica escondido; ligado (tecla a, ou Enter no item) aparece sem rodar.
-# No Ubuntu o menu tem 7 itens antes de "Mostrar todas" (índice 7); ligado, "Ranquear os mirrors" entra na posição 2.
+# No Ubuntu o menu tem 6 itens antes de "Mostrar todas" (índice 6); ligado, "Ranquear os mirrors" entra na posição 2.
 run 'q' OS_RELEASE_FILE="$tmp/os-ubuntu"; hasnt 'Ranquear os mirrors'; has 'Mostrar todas as opções: não'
 run 'aq' OS_RELEASE_FILE="$tmp/os-ubuntu"; has 'Ranquear os mirrors'; has 'Mostrar todas as opções: sim'
-run 'jjjjjjj\nq' OS_RELEASE_FILE="$tmp/os-ubuntu"; has 'Mostrar todas as opções: sim'; has 'Ranquear os mirrors'   # Enter no item faz o mesmo que a
+run 'jjjjjj\nq' OS_RELEASE_FILE="$tmp/os-ubuntu"; has 'Mostrar todas as opções: sim'; has 'Ranquear os mirrors'   # Enter no item faz o mesmo que a
 # Alternar de novo volta ao menu curto, e a seleção continua no item "Mostrar todas" (o segundo Enter desliga).
-run 'jjjjjjj\n\nq' OS_RELEASE_FILE="$tmp/os-ubuntu"
+run 'jjjjjj\n\nq' OS_RELEASE_FILE="$tmp/os-ubuntu"
 [[ $(grep -o 'Mostrar todas as opções: [a-zãs]*' <<<"$out" | tail -1) == *': não' ]] || { echo "FALHOU: o segundo Enter devia desligar o mostrar-tudo"; fail=1; }
 # Sem cor (dumb) o item indisponível leva ✗; os que funcionam, não.
 run 'aq' OS_RELEASE_FILE="$tmp/os-ubuntu"; has '✗ Ranquear os mirrors'; hasnt '✗ Setup completo'
@@ -229,12 +251,12 @@ fi
 
 # Script que dá certo: ✔ no fim. Título de Reiniciar (depois do "Sim") também aparece.
 run 'jjjj\n\nq'; has '▶ NVIDIA: detectar GPU'; has '$ bash nvidia.sh'; has '✔ nvidia.sh terminou (código 0)'; hasnt '✖'
-run 'jjjjjjjjj\ns\nq'; has '▶ Reiniciar'
+run 'jjjjjjjj\ns\nq'; has '▶ Reiniciar'
 # Sair do menu não deixa título nenhum para trás.
-run 'jjjjjjjjjjjj\n'; hasnt '▶'
+run 'jjjjjjjjjjj\n'; hasnt '▶'
 
 # "Sim" em Reiniciar chama o reboot (o de mentira).
-run 'jjjjjjjjj\ns\nq'; has 'FAKE reboot'
+run 'jjjjjjjj\ns\nq'; has 'FAKE reboot'
 
 # Termux e proot: Reiniciar e Desligar somem do menu; Fechar e Sair ficam. NVIDIA, OXWM e Caelestia também somem (não rodam lá).
 for env in PREFIX=/data/data/com.termux/files/usr KERNEL_RELEASE=6.17.0-PRoot-Distro FORCE_PROOT=1; do
@@ -251,7 +273,7 @@ run '\njj\nrs\nq' "$TERMUX" OS_RELEASE_FILE="$tmp/os-empty"; has 'ENV SKIP_MIRRO
 run '\nqq' FORCE_PROOT=1; has 'Mirrors'; hasnt 'Locales'; hasnt 'Temas Minecraft'; hasnt 'CachyOS'; hasnt 'core/extra'
 
 # WSL: Reiniciar não pergunta nada nem chama o reboot; mostra o wsl --shutdown. Sem GRUB (temas) e sem NVIDIA; o Setup ganha as opções do WSL.
-run 'jjjjjj\n\nq' KERNEL_RELEASE=5.15.153.1-microsoft-standard-WSL2
+run 'jjjjj\n\nq' KERNEL_RELEASE=5.15.153.1-microsoft-standard-WSL2
 has 'wsl --shutdown'; hasnt 'Tem certeza'; hasnt 'FAKE reboot'; hasnt 'NVIDIA'; hasnt 'Reverter temas'
 run '\nqq' KERNEL_RELEASE=5.15.153.1-microsoft-standard-WSL2; has 'Kitty e fonte no Linux'; has 'Usuário padrão do WSL'; hasnt 'Temas Minecraft'; has 'Locales'
 run '\njjjjj\nrs\nq' KERNEL_RELEASE=5.15.153.1-microsoft-standard-WSL2; has 'WSL_INSTALL_GUI=1'
@@ -406,11 +428,14 @@ remote '\n\nr\n\n\nr\n\nq'
 [[ $(grep -c 'REMOTE setup.sh' <<<"$out") == 2 && $(grep -c . "$tmp/curl.log") == 1 ]] || { echo "FALHOU: o setup.sh devia rodar 2 vezes e ser baixado 1 (baixou: $(fetched))"; fail=1; }
 # mirrors.sh usa o setup.sh ao lado, e o OXWM usa o config.lua: vêm junto; nada além disso.
 remote 'jj\ns\nq';        [[ $(fetched) == "mirrors.sh setup.sh " ]]    || { echo "FALHOU: mirrors devia baixar mirrors.sh e setup.sh, baixou: $(fetched)"; fail=1; }
-remote 'jjjjjj\nrs\nq';   [[ $(fetched) == "config.lua oxwm-setup.sh " ]] || { echo "FALHOU: OXWM devia baixar oxwm-setup.sh e config.lua, baixou: $(fetched)"; fail=1; }
+remote 'jjjjjj\n\nrs\nq'; [[ $(fetched) == "config.lua oxwm-setup.sh " ]] || { echo "FALHOU: OXWM devia baixar oxwm-setup.sh e config.lua, baixou: $(fetched)"; fail=1; }
 grep -qx "$raw/main/.config/oxwm/config.lua" "$tmp/curl.log" || { echo "FALHOU: o config.lua do OXWM devia vir de .config/oxwm/ (baixou: $(cat "$tmp/curl.log" | tr '\n' ' '))"; fail=1; }
 # O Caelestia usa os três arquivos de .config/caelestia/ (2 .lua e o shell.json): vêm junto; nada além disso.
-remote 'jjjjjjj\nrs\nq'; [[ $(fetched) == "caelestia-setup.sh hypr-user.lua hypr-vars.lua shell.json " ]] || { echo "FALHOU: Caelestia devia baixar o script e os 3 arquivos, baixou: $(fetched)"; fail=1; }
+remote 'jjjjjj\nj\nrs\nq'; [[ $(fetched) == "caelestia-setup.sh hypr-user.lua hypr-vars.lua shell.json " ]] || { echo "FALHOU: Caelestia devia baixar o script e os 3 arquivos, baixou: $(fetched)"; fail=1; }
 grep -qx "$raw/main/.config/caelestia/hypr-vars.lua" "$tmp/curl.log" || { echo "FALHOU: hypr-vars.lua devia vir de .config/caelestia/ (baixou: $(tr '\n' ' ' < "$tmp/curl.log"))"; fail=1; }
+# O MangoWC usa o config.conf de .config/mango/: vem junto; nada além disso.
+remote 'jj\nrs\nq' MENU_START=wm; [[ $(fetched) == "config.conf mango-setup.sh " ]] || { echo "FALHOU: MangoWC devia baixar o script e o config.conf, baixou: $(fetched)"; fail=1; }
+grep -qx "$raw/main/.config/mango/config.conf" "$tmp/curl.log" || { echo "FALHOU: o config.conf do Mango devia vir de .config/mango/ (baixou: $(tr '\n' ' ' < "$tmp/curl.log"))"; fail=1; }
 # O Backup baixa só o backup-disco.sh (ele não usa nenhum outro arquivo do repo).
 remote 'j\nrs\nq' MENU_START=backup; has 'REMOTE backup-disco.sh backup'; has "STDIN=$tmp/in"
 [[ $(cat "$tmp/curl.log") == "$raw/main/backup-disco.sh" ]] || { echo "FALHOU: o backup devia baixar só o backup-disco.sh, baixou: $(tr '\n' ' ' < "$tmp/curl.log")"; fail=1; }
