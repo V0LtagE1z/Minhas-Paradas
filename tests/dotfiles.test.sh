@@ -99,40 +99,40 @@ if [[ ${U[0]:-} != skip ]]; then
     local -a e=(); while [[ $1 != -- ]]; do e+=("$1"); shift; done; shift
     run HOME="$tmp/uhome" FAKE_SRC="$tmp/wp" LC_ALL= LANG=en_US.UTF-8 "${noloc[@]}" "${e[@]}" -- "$@"
   }
-  want="$tmp/wp/Wallpapers/Luna E Terra.jpg"
+  want="$tmp/wp/Wallpapers/Lua E Terra.jpg"
   apiurl="https://api.github.com/repos/V0LtagE1z/Minhas-Paradas/contents/Wallpapers?ref=main"
 
   # Sistema em inglês, sem pasta nenhuma: cria Pictures/Wallpapers e copia só as imagens (nada de .txt nem subpasta).
   wp -- --wallpapers; ok
   grep -qxF "$apiurl" "$tmp/curl.log" || { echo "FALHOU: não consultou a API: $(cat "$tmp/curl.log" | tr '\n' ' ')"; fail=1; }
-  [[ $(ls "$tmp/uhome/Pictures/Wallpapers" 2>&1) == $'Foto Grande.PNG\nLuna E Terra.jpg' ]] \
+  [[ $(ls "$tmp/uhome/Pictures/Wallpapers" 2>&1) == $'Foto Grande.PNG\nLua E Terra.jpg' ]] \
     || { echo "FALHOU: esperava só as 2 imagens em Pictures/Wallpapers: $(ls -R "$tmp/uhome" 2>&1 | tr '\n' ' ')"; fail=1; }
-  cmp -s "$want" "$tmp/uhome/Pictures/Wallpapers/Luna E Terra.jpg" || { echo "FALHOU: a imagem copiada não é a do repo"; fail=1; }
+  cmp -s "$want" "$tmp/uhome/Pictures/Wallpapers/Lua E Terra.jpg" || { echo "FALHOU: a imagem copiada não é a do repo"; fail=1; }
   grep -qxF "$raw/main/Wallpapers/Foto%20Grande.PNG" "$tmp/curl.log" || { echo "FALHOU: URL da imagem sem %20: $(cat "$tmp/curl.log" | tr '\n' ' ')"; fail=1; }
   [[ ! -e $tmp/uhome/Imagens && ! -e $tmp/uhome/.zshrc ]] || { echo "FALHOU: criou pasta ou dotfile a mais"; fail=1; }
   ! grep -qE 'notas\.txt|/sub$' "$tmp/curl.log" || { echo "FALHOU: pediu o .txt ou a subpasta (não são imagens): $(cat "$tmp/curl.log" | tr '\n' ' ')"; fail=1; }
 
   # Sistema em português: Imagens (por LANG, e também só pelo locale.conf, que é o que o setup.sh grava).
   wp LANG=pt_BR.UTF-8 -- --wallpapers; ok
-  [[ -f $tmp/uhome/Imagens/Wallpapers/Luna\ E\ Terra.jpg && ! -e $tmp/uhome/Pictures ]] || { echo "FALHOU: pt_BR devia usar Imagens"; fail=1; }
+  [[ -f $tmp/uhome/Imagens/Wallpapers/Lua\ E\ Terra.jpg && ! -e $tmp/uhome/Pictures ]] || { echo "FALHOU: pt_BR devia usar Imagens"; fail=1; }
   printf 'LANG="pt_BR.UTF-8"\nLC_MESSAGES=en_US.UTF-8\n' > "$tmp/locale.conf"; chmod a+r "$tmp/locale.conf"
   wp LOCALE_CONF_FILE="$tmp/locale.conf" -- --wallpapers; ok
-  [[ -f $tmp/uhome/Imagens/Wallpapers/Luna\ E\ Terra.jpg ]] || { echo "FALHOU: locale.conf pt_BR devia dar Imagens"; fail=1; }
+  [[ -f $tmp/uhome/Imagens/Wallpapers/Lua\ E\ Terra.jpg ]] || { echo "FALHOU: locale.conf pt_BR devia dar Imagens"; fail=1; }
 
   # Quem já tem a pasta manda: Imagens existente vence o LANG em inglês; a do XDG vence tudo; $HOME (XDG sem config) é ignorado.
   rm -rf "$tmp/uhome"; mkdir "$tmp/uhome" "$tmp/uhome/Imagens"; chmod -R 777 "$tmp/uhome"
   run HOME="$tmp/uhome" FAKE_SRC="$tmp/wp" LC_ALL= LANG=en_US.UTF-8 "${noloc[@]}" -- --wallpapers; ok
-  [[ -f $tmp/uhome/Imagens/Wallpapers/Luna\ E\ Terra.jpg && ! -e $tmp/uhome/Pictures ]] || { echo "FALHOU: Imagens existente devia ser usada"; fail=1; }
+  [[ -f $tmp/uhome/Imagens/Wallpapers/Lua\ E\ Terra.jpg && ! -e $tmp/uhome/Pictures ]] || { echo "FALHOU: Imagens existente devia ser usada"; fail=1; }
   wp FAKE_XDG="$tmp/uhome/MinhasFotos" -- --wallpapers; ok
-  [[ -f $tmp/uhome/MinhasFotos/Wallpapers/Luna\ E\ Terra.jpg ]] || { echo "FALHOU: a pasta do XDG devia ser usada"; fail=1; }
+  [[ -f $tmp/uhome/MinhasFotos/Wallpapers/Lua\ E\ Terra.jpg ]] || { echo "FALHOU: a pasta do XDG devia ser usada"; fail=1; }
   wp FAKE_XDG="$tmp/uhome" -- --wallpapers; ok
-  [[ -f $tmp/uhome/Pictures/Wallpapers/Luna\ E\ Terra.jpg && ! -e $tmp/uhome/Wallpapers ]] || { echo "FALHOU: XDG = HOME (sem config) devia cair em Pictures"; fail=1; }
+  [[ -f $tmp/uhome/Pictures/Wallpapers/Lua\ E\ Terra.jpg && ! -e $tmp/uhome/Wallpapers ]] || { echo "FALHOU: XDG = HOME (sem config) devia cair em Pictures"; fail=1; }
 
   # Não sobrescreve o que já existe (o arquivo do usuário com o mesmo nome fica como está).
   wp -- --wallpapers; ok
-  echo meu > "$tmp/uhome/Pictures/Wallpapers/Luna E Terra.jpg"
+  echo meu > "$tmp/uhome/Pictures/Wallpapers/Lua E Terra.jpg"
   run HOME="$tmp/uhome" FAKE_SRC="$tmp/wp" LC_ALL= LANG=en_US.UTF-8 "${noloc[@]}" -- --wallpapers; ok; has 'já existe'
-  [[ $(cat "$tmp/uhome/Pictures/Wallpapers/Luna E Terra.jpg") == meu ]] || { echo "FALHOU: sobrescreveu uma imagem existente"; fail=1; }
+  [[ $(cat "$tmp/uhome/Pictures/Wallpapers/Lua E Terra.jpg") == meu ]] || { echo "FALHOU: sobrescreveu uma imagem existente"; fail=1; }
 
   # API fora do ar: aviso claro, entra na lista de falhas e não cria a pasta.
   wp FAKE_FAIL=1 -- --wallpapers; has 'não consegui listar'; has 'wallpapers'
@@ -150,7 +150,7 @@ if [[ ${U[0]:-} != skip ]]; then
   git -C "$tmp/clone-src" add -A && git -C "$tmp/clone-src" -c user.name=t -c user.email=t@t commit -q -m t --allow-empty
   [[ $EUID -ne 0 ]] || chown -R 65534:65534 "$tmp/clone-src"
   wp REPO_URL="$tmp/clone-src" REPO_DIR="$tmp/uhome/clone" -- --wallpapers; ok
-  [[ $(ls "$tmp/uhome/Pictures/Wallpapers" 2>&1) == $'Foto Grande.PNG\nLuna E Terra.jpg' ]] \
+  [[ $(ls "$tmp/uhome/Pictures/Wallpapers" 2>&1) == $'Foto Grande.PNG\Lua E Terra.jpg' ]] \
     || { echo "FALHOU: clone: esperava só as 2 imagens: $(ls -R "$tmp/uhome" 2>&1 | tr '\n' ' ')"; fail=1; }
   [[ ! -s $tmp/curl.log ]] || { echo "FALHOU: com o clone não devia usar curl: $(cat "$tmp/curl.log" | tr '\n' ' ')"; fail=1; }
 
