@@ -19,7 +19,7 @@ local claude_cmd = "claude-desktop"
 
 -- Wallpaper (aplicado no autostart com o feh). O setup.sh copia a pasta Wallpapers/ para Pictures ou Imagens, conforme o
 -- idioma do sistema; o autostart usa a primeira das duas que tiver a imagem (Pictures vence se as duas tiverem).
-local wallpaper = "Wallpapers/Luna E Terra.jpg"
+local wallpaper = "Wallpapers/Lua E Terra.jpg"
 
 local scripts = "~/.config/oxwm/scripts/"
 local function sh(cmd)
