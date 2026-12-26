@@ -388,19 +388,15 @@ size() { # define rows e cols (o chamador os declara local): o tamanho do termin
 	[[ $cols =~ ^[0-9]+$ ]] || cols=60
 	[[ $rows =~ ^[0-9]+$ ]] || rows=0
 }
-layout() { # altura (em linhas) do que vai ser desenhado — define W (largura da caixa) e LP (margem esquerda) e imprime a margem de cima
+layout() { # define W (largura real da caixa, até 72 colunas) e LP (margem esquerda); paint centraliza depois de montar o quadro
 	local rows cols m
 	size
 	W=$cols
 	((W > 72)) && W=72
-	((W < 36)) && W=36
+	((W < 1)) && W=1
 	m=$(((cols - W) / 2))
 	((m < 0)) && m=0
 	printf -v LP '%*s' "$m" ''
-	m=$(((rows - $1) / 2))
-	((m > 0)) || return 0 # terminal baixo demais: começa no topo
-	printf -v m '%*s' "$m" ''
-	printf '%s' "${m// /$'\n'}"
 }
 box_top() { # título — W é a largura da caixa, LP a margem esquerda
 	local t=" $1 " d
@@ -412,24 +408,29 @@ box_bottom() {
 	printf -v d '%*s' $((W - 2)) ''
 	printf '%s%s╰%s╯%s\n' "$LP" "$ACC" "${d// /─}" "$OFF"
 }
-wrap_text() { # texto largura — quebra por palavras, sem descartar conteúdo
-	local text=$1 width=$2
+wrap_text() { # texto largura — quebra por palavras em Bash; o locale UTF-8 faz #/substring contar caracteres, não bytes
+	local text=$1 width=$2 word line=""
+	local -a words=()
 	((width > 0)) || width=1
-	if [[ -z $text || ${#text} -le $width ]]; then
-		printf '%s\n' "$text"
-	else
-		printf '%s\n' "$text" | fold -s -w "$width"
-	fi
-}
-
-wrapped_line_count() { # texto largura — quantas linhas wrap_text produz (para centralizar o quadro)
-	local count=0 line
-	if ((${#1} <= $2)); then
-		printf '1'
+	[[ -n $text ]] || {
+		printf '\n'
 		return 0
-	fi
-	while IFS= read -r line; do count=$((count + 1)); done < <(wrap_text "$1" "$2")
-	printf '%d' "$count"
+	}
+	read -r -a words <<<"$text"
+	for word in "${words[@]}"; do
+		if [[ -n $line ]] && ((${#line} + 1 + ${#word} <= width)); then
+			line+=" $word"
+			continue
+		fi
+		[[ -z $line ]] || printf '%s\n' "$line"
+		line=""
+		while ((${#word} > width)); do
+			printf '%s\n' "${word:0:width}"
+			word=${word:width}
+		done
+		line=$word
+	done
+	printf '%s\n' "$line"
 }
 
 box_row() { # texto [1 = selecionado] [1 = não funciona aqui: vermelho]
@@ -458,12 +459,23 @@ box_row() { # texto [1 = selecionado] [1 = não funciona aqui: vermelho]
 	done
 }
 
-paint() { # quadro — o quadro todo sai de uma vez, por cima do anterior; $NL só no terminal "dumb" (sem cursor para voltar)
-	printf '%s%s%s%s%s' "$GOHOME" "${1//$'\n'/$EOL$'\n'}" "$EOL" "$EOS" "$NL"
+paint() { # quadro — conta as linhas do quadro já montado e só então centraliza verticalmente
+	local frame=$1 rest=$1 rows cols top lines=1 margin=""
+	while [[ $rest == *$'\n'* ]]; do
+		rest=${rest#*$'\n'}
+		lines=$((lines + 1))
+	done
+	size
+	top=$(((rows - lines) / 2))
+	((top > 0)) || top=0
+	printf -v margin '%*s' "$top" ''
+	margin=${margin// /$'\n'}
+	[[ -z $EOL ]] || margin=${margin//$'\n'/$EOL$'\n'}
+	printf '%s%s%s%s%s%s' "$GOHOME" "$margin" "${frame//$'\n'/$EOL$'\n'}" "$EOL" "$EOS" "$NL"
 }
 
 draw() {
-	local i d1 d2 rows cols inner height count
+	local i d1 d2
 	if ((${AV[sel]})); then
 		d1=${DESC[sel]%%|*}
 		d2=${DESC[sel]#*|}
@@ -471,24 +483,8 @@ draw() {
 		d1="Não funciona neste sistema:"
 		d2=${WHY[sel]}
 	fi
-	size
-	inner=$cols
-	((inner > 72)) && inner=72
-	((inner < 36)) && inner=36
-	inner=$((inner - 6))
-	height=$((N + 9))
-	if ((rows > height)); then # só medir quebras quando há altura para centralizar o quadro
-		for ((i = 0; i < N; i++)); do
-			count=$(wrapped_line_count "${LBL[i]}" "$inner")
-			height=$((height + count - 1))
-		done
-		for d in "$d1" "$d2"; do
-			count=$(wrapped_line_count "$d" "$inner")
-			height=$((height + count - 1))
-		done
-	fi
+	layout
 	paint "$(
-		layout "$height"
 		case $SCREEN in root) box_top "Minhas-Paradas" ;; install) box_top "Instalação" ;; wm) box_top "Gerenciadores de janela" ;; *) box_top "Backup" ;; esac
 		for ((i = 0; i < NINST; i++)); do box_row "${LBL[i]}" $((i == sel)) $((! ${AV[i]})); done
 		box_bottom
@@ -526,8 +522,8 @@ confirm() { # ação — "Tem certeza que deseja <ação>?"; o padrão é Não
 			a="  Sim  "
 			b="[ Não ]"
 		fi
+		layout
 		paint "$(
-			layout 8 # 7 linhas da caixa + a linha de teclas
 			box_top "Confirmar"
 			box_row ""
 			box_row "Tem certeza que deseja"
@@ -726,8 +722,8 @@ sub_go() { # 0 = pode rodar (antes confirma, se vai alterar o sistema); 1 = não
 }
 
 sub_draw() { # ssel (do submenu): 0..n-1 são as opções, n é "Executar" e n+1 é "Voltar"
-	local n=${#SL[@]} i x lw=0 mv=0 arrows=0 v pad d1 d2 w cmd rows cols inner height count
-	local -a vs option_rows=() rendered=()
+	local n=${#SL[@]} i x lw=0 mv=0 arrows=0 v pad d1 d2 w cmd
+	local -a vs option_rows=()
 	compose
 	cmd=$(show_cmd "${RUN[@]}")
 	for ((i = 0; i < n; i++)); do
@@ -749,11 +745,9 @@ sub_draw() { # ssel (do submenu): 0..n-1 são as opções, n é "Executar" e n+1
 		d1="Volta ao menu sem rodar nada"
 		d2=""
 	fi
-	size
-	inner=$cols
-	((inner > 72)) && inner=72
-	((inner < 36)) && inner=36
-	w=$((inner - 6))
+	layout
+	w=$((W - 6))
+	((w > 0)) || w=1
 	((lw + 3 + mv + 4 <= w)) && arrows=1 # só mostra ‹ › se o valor ainda couber
 	for ((i = 0; i < n; i++)); do
 		v=$(nth "${SN[i]}" "${SV[i]}")
@@ -761,16 +755,7 @@ sub_draw() { # ssel (do submenu): 0..n-1 são as opções, n é "Executar" e n+1
 		printf -v pad '%*s' $((lw - ${#SL[i]})) ''
 		option_rows+=("${SL[i]}$pad   $v")
 	done
-	rendered=("${option_rows[@]}" "" "▶ Executar" "← Voltar" "$d1" "$d2" "$cmd")
-	height=$((n + 13))
-	if ((rows > height)); then
-		for v in "${rendered[@]}"; do
-			count=$(wrapped_line_count "$v" "$w")
-			height=$((height + count - 1))
-		done
-	fi
 	paint "$(
-		layout "$height"
 		box_top "$TITLE"
 		for ((i = 0; i < n; i++)); do box_row "${option_rows[i]}" $((i == ssel)) $(( ${#SU[i]} > 0 )); done
 		box_row ""

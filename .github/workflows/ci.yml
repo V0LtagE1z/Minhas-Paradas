@@ -19,7 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: ubuntu:24.04
-      options: --cap-add=SETUID --cap-add=SETGID
     defaults:
       run:
         shell: bash
@@ -38,7 +37,7 @@ jobs:
           python3.12 --version
           python3.12 -c 'import ssl'
           python3.12 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/python" -m pip install --disable-pip-version-check lupa
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --disable-pip-version-check "lupa==2.9"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Check Bash syntax

@@ -2,6 +2,18 @@
 
 Mudanças notáveis do `setup.sh` e do repositório. Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). Abaixo de 1.0.0 vale o item 4 do SemVer: novidades e mudanças de comportamento sobem o MINOR (`0.Y.0`) e só correções sobem o PATCH (`0.Y.Z`); a 1.0.0 fica para quando as opções, as variáveis de ambiente e o menu forem declarados estáveis. A data de cada versão é a do merge na `main`.
 
+## [Não lançado]
+
+### Adicionado
+
+- **CI com GitHub Actions e Dependabot.** O workflow valida a sintaxe Bash, executa toda a suíte `tests/*.test.sh` e roda ShellCheck; o Dependabot verifica semanalmente as GitHub Actions.
+
+### Corrigido
+
+- **Quebra de texto do `menu.sh`.** A quebra agora é feita pelo Bash no locale UTF-8, preserva palavras longas e não divide caracteres multibyte; a caixa usa a largura real do terminal (até 72 colunas).
+- **Centralização do menu.** A altura é contada a partir do quadro efetivamente montado, em vez de fórmulas separadas para menu, confirmação e submenu.
+- **Testes do menu.** Em 36 e 40 colunas, verificam a presença da última palavra de uma descrição longa; também conferem caracteres UTF-8 e a largura da caixa em terminal estreito.
+
 ## [0.23.0] - 2026-12-11
 
 Branch `mangowc-menu-wm`, PR #43.
