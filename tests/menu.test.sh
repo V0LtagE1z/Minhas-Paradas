@@ -56,8 +56,25 @@ if [[ -n $wrap_source ]]; then
 	old_lc_all=${LC_ALL-}
 	had_lc_all=${LC_ALL+x}
 	export LC_ALL=C.UTF-8
-	unicode=$(wrap_text 'áéíóú' 2)
-	[[ $unicode == # Estes testes abrem direto na tela de instalação (run põe MENU_START=install); o menu pai e o Backup têm testes mais abaixo.
+	mapfile -t unicode_lines < <(wrap_text 'áéíóú' 2)
+	if (("${#unicode_lines[@]}" != 3)) || [[ ${unicode_lines[0]} != 'áé' || ${unicode_lines[1]} != 'íó' || ${unicode_lines[2]} != 'ú' ]]; then
+		echo "FALHOU: wrap_text dividiu caracteres UTF-8"
+		fail=1
+	fi
+	mapfile -t long_word_parts < <(wrap_text 'extraordinariamentecomprida' 8)
+	long_word_rebuilt=""
+	for part in "${long_word_parts[@]}"; do long_word_rebuilt+=$part; done
+	[[ $long_word_rebuilt == 'extraordinariamentecomprida' ]] || {
+		echo "FALHOU: wrap_text perdeu parte de uma palavra longa"
+		fail=1
+	}
+	if [[ $had_lc_all ]]; then export LC_ALL=$old_lc_all; else unset LC_ALL; fi
+else
+	echo "FALHOU: não consegui extrair wrap_text de menu.sh"
+	fail=1
+fi
+
+# Estes testes abrem direto na tela de instalação (run põe MENU_START=install); o menu pai e o Backup têm testes mais abaixo.
 # Itens num Arch x86_64 de desktop: 0 Setup (submenu) | 1 Dotfiles | 2 mirrors | 3 reverter temas | 4 NVIDIA detectar | 5 NVIDIA instalar (submenu)
 #   | 6 Gerenciadores de janela (tela: 0 OXWM | 1 Caelestia | 2 MangoWC, cada um um submenu)
 #   | 7 Mostrar todas as opções | 8 Reiniciar | 9 Desligar | 10 Fechar | 11 Sair
@@ -81,7 +98,7 @@ has 'ENV SKIP_MIRRORS= SKIP_LOCALES= '
 if command -v python3 >/dev/null; then
 	bad=$(python3 -c 'import sys
 for l in sys.stdin:
-    l = l.rstrip("\n")
+    l = l.rstrip()
     if l and l[0] in "╭│╰" and len(l) != 60: print(len(l), l)' <<<"$out")
 	[[ -z $bad ]] || {
 		echo "FALHOU: caixa desalinhada:"
@@ -134,7 +151,7 @@ bad=$(grep -F -e '╭' -e '│' -e '╰' <<<"$out" | grep -vE '^[^ ]')
 if command -v python3 >/dev/null; then
 	bad=$(python3 -c 'import sys
 for l in sys.stdin:
-    l = l.rstrip("\\n")
+    l = l.rstrip()
     if l and l[0] in "╭│╰" and len(l) != 30: print(len(l), l)' <<<"$out")
 	[[ -z $bad ]] || {
 		echo "FALHOU: caixa ultrapassou as 30 colunas do terminal:"
@@ -767,7 +784,7 @@ if command -v python3 >/dev/null; then
 	run 'j\nj\nrs\nq' MENU_START=
 	bad=$(python3 -c 'import sys
 for l in sys.stdin:
-    l = l.rstrip("\n")
+    l = l.rstrip()
     if l and l[0] in "╭│╰" and len(l) != 60: print(len(l), l)' <<<"$out")
 	[[ -z $bad ]] || {
 		echo "FALHOU: caixa desalinhada no menu pai ou no Backup:"
@@ -1066,7 +1083,7 @@ has 'ENV SKIP_MIRRORS= SKIP_LOCALES= '
 if command -v python3 >/dev/null; then
 	bad=$(python3 -c 'import sys
 for l in sys.stdin:
-    l = l.rstrip("\n")
+    l = l.rstrip()
     if l and l[0] in "╭│╰" and len(l) != 60: print(len(l), l)' <<<"$out")
 	[[ -z $bad ]] || {
 		echo "FALHOU: caixa desalinhada:"
@@ -1735,7 +1752,7 @@ if command -v python3 >/dev/null; then
 	run 'j\nj\nrs\nq' MENU_START=
 	bad=$(python3 -c 'import sys
 for l in sys.stdin:
-    l = l.rstrip("\n")
+    l = l.rstrip()
     if l and l[0] in "╭│╰" and len(l) != 60: print(len(l), l)' <<<"$out")
 	[[ -z $bad ]] || {
 		echo "FALHOU: caixa desalinhada no menu pai ou no Backup:"
@@ -2039,7 +2056,7 @@ has 'ENV SKIP_MIRRORS= SKIP_LOCALES= '
 if command -v python3 >/dev/null; then
 	bad=$(python3 -c 'import sys
 for l in sys.stdin:
-    l = l.rstrip("\n")
+    l = l.rstrip()
     if l and l[0] in "╭│╰" and len(l) != 60: print(len(l), l)' <<<"$out")
 	[[ -z $bad ]] || {
 		echo "FALHOU: caixa desalinhada:"
@@ -2708,7 +2725,7 @@ if command -v python3 >/dev/null; then
 	run 'j\nj\nrs\nq' MENU_START=
 	bad=$(python3 -c 'import sys
 for l in sys.stdin:
-    l = l.rstrip("\n")
+    l = l.rstrip()
     if l and l[0] in "╭│╰" and len(l) != 60: print(len(l), l)' <<<"$out")
 	[[ -z $bad ]] || {
 		echo "FALHOU: caixa desalinhada no menu pai ou no Backup:"
