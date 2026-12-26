@@ -28,7 +28,7 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends \
-            ca-certificates git gnupg gddrescue python3.12-venv shellcheck xz-utils zstd
+            ca-certificates git gnupg gddrescue python3.12-venv shellcheck sudo xz-utils zstd
 
       - name: Check out repository
         uses: actions/checkout@v7
