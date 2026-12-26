@@ -49,6 +49,30 @@ hasnt() { ! grep -qF -- "$1" <<<"$out" || {
 	fail=1
 }; }
 
+# A quebra é feita pelo Bash no locale UTF-8: caracteres acentuados não podem virar bytes separados.
+wrap_source=$(sed -n '/^wrap_text() {/,/^}/p' "$here/../menu.sh")
+if [[ -n $wrap_source ]]; then
+	eval "$wrap_source"
+	old_lc_all=${LC_ALL-}
+	had_lc_all=${LC_ALL+x}
+	export LC_ALL=C.UTF-8
+	mapfile -t unicode_lines < <(wrap_text 'áéíóú' 2)
+	if (( ${#unicode_lines[@]} != 3 )) || [[ ${unicode_lines[0]} != 'áé' || ${unicode_lines[1]} != 'íó' || ${unicode_lines[2]} != 'ú' ]]; then
+		echo "FALHOU: wrap_text dividiu caracteres UTF-8"
+		fail=1
+	fi
+	mapfile -t long_word_parts < <(wrap_text 'extraordinariamentecomprida' 8)
+	long_word_rebuilt=""
+	for part in "${long_word_parts[@]}"; do long_word_rebuilt+=$part; done
+	[[ $long_word_rebuilt == 'extraordinariamentecomprida' ]] || {
+		echo "FALHOU: wrap_text perdeu parte de uma palavra longa"
+		fail=1
+	}
+	if [[ $had_lc_all ]]; then export LC_ALL=$old_lc_all; else unset LC_ALL; fi
+else
+	echo "FALHOU: não consegui extrair wrap_text de menu.sh"
+	fail=1
+fi
 # Estes testes abrem direto na tela de instalação (run põe MENU_START=install); o menu pai e o Backup têm testes mais abaixo.
 # Itens num Arch x86_64 de desktop: 0 Setup (submenu) | 1 Dotfiles | 2 mirrors | 3 reverter temas | 4 NVIDIA detectar | 5 NVIDIA instalar (submenu)
 #   | 6 Gerenciadores de janela (tela: 0 OXWM | 1 Caelestia | 2 MangoWC, cada um um submenu)
@@ -123,6 +147,17 @@ bad=$(grep -F -e '╭' -e '│' -e '╰' <<<"$out" | grep -vE '^[^ ]')
 	fail=1
 }
 
+if command -v python3 >/dev/null; then
+	bad=$(python3 -c 'import sys
+for l in sys.stdin:
+    l = l.rstrip()
+    if l and l[0] in "╭│╰" and len(l) != 30: print(len(l), l)' <<<"$out")
+	[[ -z $bad ]] || {
+		echo "FALHOU: caixa ultrapassou as 30 colunas do terminal:"
+		echo "$bad"
+		fail=1
+	}
+fi
 # O padrão do botão é Não: Enter direto cancela (o submenu continua aberto). Esc também cancela.
 run 'j\n\nq'
 has 'Tem certeza'
@@ -312,6 +347,11 @@ done
 # Terminal estreito (40 colunas, o Termux em pé): nenhum rótulo, valor ou descrição pode sair cortado ("…"), em nenhum sistema.
 # 12 teclas "j" passam por todas as linhas de cada tela (a seleção dá a volta), então todas as descrições são desenhadas.
 walk=jjjjjjjjjjjj
+# Em 36 e 40 colunas, o motivo termina em "Alpine": a última palavra precisa continuar visível.
+for width in 36 40; do
+	run "ajjjq" "COLUMNS=$width" OS_RELEASE_FILE="$tmp/os-alpine"
+	has 'Alpine'
+done
 for os in arch endeavour ubuntu fedora alpine suse void; do
 	run "${walk}q" COLUMNS=40 OS_RELEASE_FILE="$tmp/os-$os"
 	hasnt '…'

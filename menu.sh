@@ -388,19 +388,15 @@ size() { # define rows e cols (o chamador os declara local): o tamanho do termin
 	[[ $cols =~ ^[0-9]+$ ]] || cols=60
 	[[ $rows =~ ^[0-9]+$ ]] || rows=0
 }
-layout() { # altura (em linhas) do que vai ser desenhado — define W (largura da caixa) e LP (margem esquerda) e imprime a margem de cima
+layout() { # define W (largura real da caixa, até 72 colunas) e LP (margem esquerda); paint centraliza depois de montar o quadro
 	local rows cols m
 	size
 	W=$cols
 	((W > 72)) && W=72
-	((W < 36)) && W=36
+	((W < 1)) && W=1
 	m=$(((cols - W) / 2))
 	((m < 0)) && m=0
 	printf -v LP '%*s' "$m" ''
-	m=$(((rows - $1) / 2))
-	((m > 0)) || return 0 # terminal baixo demais: começa no topo
-	printf -v m '%*s' "$m" ''
-	printf '%s' "${m// /$'\n'}"
 }
 box_top() { # título — W é a largura da caixa, LP a margem esquerda
 	local t=" $1 " d
@@ -412,25 +408,70 @@ box_bottom() {
 	printf -v d '%*s' $((W - 2)) ''
 	printf '%s%s╰%s╯%s\n' "$LP" "$ACC" "${d// /─}" "$OFF"
 }
+wrap_text() { # texto largura — quebra por palavras em Bash; o locale UTF-8 faz #/substring contar caracteres, não bytes
+	local text=$1 width=$2 word line=""
+	local -a words=()
+	((width > 0)) || width=1
+	[[ -n $text ]] || {
+		printf '\n'
+		return 0
+	}
+	read -r -a words <<<"$text"
+	for word in "${words[@]}"; do
+		if [[ -n $line ]] && ((${#line} + 1 + ${#word} <= width)); then
+			line+=" $word"
+			continue
+		fi
+		[[ -z $line ]] || printf '%s\n' "$line"
+		line=""
+		while ((${#word} > width)); do
+			printf '%s\n' "${word:0:width}"
+			word=${word:width}
+		done
+		line=$word
+	done
+	printf '%s\n' "$line"
+}
+
 box_row() { # texto [1 = selecionado] [1 = não funciona aqui: vermelho]
-	local t=$1 m="  " st="" en="" pad
-	((${#t} > W - 6)) && t="${t:0:W-7}…"
+	local t=$1 m="  " st="" en="" pad line first=1
+	local -a wrapped=()
+	if ((${#t} <= W - 6)); then
+		wrapped=("$t")
+	else
+		mapfile -t wrapped < <(wrap_text "$t" "$((W - 6))")
+	fi
 	if [[ ${2:-} == 1 ]]; then
 		m="${ACC}❯${OFF} "
 		st=$REV
 		en=$OFF
 	fi
-	if [[ ${3:-} == 1 ]]; then # não funciona aqui: vermelho; sem cor (dumb/NO_COLOR) um ✗ no lugar do ❯, que não custa largura
+	if [[ ${3:-} == 1 ]]; then # não funciona aqui: vermelho; sem cor (dumb/NO_COLOR) um ✗ no lugar do ❯
 		st+=$RED
 		en=$OFF
 		[[ -n $RED || ${2:-} == 1 ]] || m="✗ "
 	fi
-	printf -v pad '%*s' $((W - 6 - ${#t})) ''
-	printf '%s%s│%s %s%s%s%s%s %s│%s\n' "$LP" "$ACC" "$OFF" "$m" "$st" "$t" "$pad" "$en" "$ACC" "$OFF"
+	for line in "${wrapped[@]}"; do
+		((first)) || m="  " # linhas de continuação mantêm o recuo do texto, sem repetir o marcador
+		first=0
+		printf -v pad '%*s' $((W - 6 - ${#line})) ''
+		printf '%s%s│%s %s%s%s%s%s %s│%s\n' "$LP" "$ACC" "$OFF" "$m" "$st" "$line" "$pad" "$en" "$ACC" "$OFF"
+	done
 }
 
-paint() { # quadro — o quadro todo sai de uma vez, por cima do anterior; $NL só no terminal "dumb" (sem cursor para voltar)
-	printf '%s%s%s%s%s' "$GOHOME" "${1//$'\n'/$EOL$'\n'}" "$EOL" "$EOS" "$NL"
+paint() { # quadro — conta as linhas do quadro já montado e só então centraliza verticalmente
+	local frame=$1 rest=$1 rows cols top lines=1 margin=""
+	while [[ $rest == *$'\n'* ]]; do
+		rest=${rest#*$'\n'}
+		lines=$((lines + 1))
+	done
+	size
+	top=$(((rows - lines) / 2))
+	((top > 0)) || top=0
+	printf -v margin '%*s' "$top" ''
+	margin=${margin// /$'\n'}
+	[[ -z $EOL ]] || margin=${margin//$'\n'/$EOL$'\n'}
+	printf '%s%s%s%s%s%s' "$GOHOME" "$margin" "${frame//$'\n'/$EOL$'\n'}" "$EOL" "$EOS" "$NL"
 }
 
 draw() {
@@ -439,11 +480,11 @@ draw() {
 		d1=${DESC[sel]%%|*}
 		d2=${DESC[sel]#*|}
 	else
-		d1="Não funciona nesse sistema:"
+		d1="Não funciona neste sistema:"
 		d2=${WHY[sel]}
 	fi
+	layout
 	paint "$(
-		layout $((N + 9)) # 3 caixas (N itens + 2 bordas cada, +2 linhas de descrição) + a linha de teclas
 		case $SCREEN in root) box_top "Minhas-Paradas" ;; install) box_top "Instalação" ;; wm) box_top "Gerenciadores de janela" ;; *) box_top "Backup" ;; esac
 		for ((i = 0; i < NINST; i++)); do box_row "${LBL[i]}" $((i == sel)) $((! ${AV[i]})); done
 		box_bottom
@@ -481,8 +522,8 @@ confirm() { # ação — "Tem certeza que deseja <ação>?"; o padrão é Não
 			a="  Sim  "
 			b="[ Não ]"
 		fi
+		layout
 		paint "$(
-			layout 8 # 7 linhas da caixa + a linha de teclas
 			box_top "Confirmar"
 			box_row ""
 			box_row "Tem certeza que deseja"
@@ -681,41 +722,42 @@ sub_go() { # 0 = pode rodar (antes confirma, se vai alterar o sistema); 1 = não
 }
 
 sub_draw() { # ssel (do submenu): 0..n-1 são as opções, n é "Executar" e n+1 é "Voltar"
-	local n=${#SL[@]}
+	local n=${#SL[@]} i x lw=0 mv=0 arrows=0 v pad d1 d2 w cmd
+	local -a vs option_rows=()
 	compose
+	cmd=$(show_cmd "${RUN[@]}")
+	for ((i = 0; i < n; i++)); do
+		((${#SL[i]} > lw)) && lw=${#SL[i]}
+		IFS='|' read -ra vs <<<"${SN[i]}"
+		for x in "${vs[@]}"; do ((${#x} > mv)) && mv=${#x}; done
+	done
+	if ((ssel < n)) && [[ -n ${SU[ssel]} ]]; then
+		d1="Não funciona neste sistema:"
+		d2=${SU[ssel]}
+	elif ((ssel < n)); then
+		d1=${SD[ssel]%%|*}
+		d2=""
+		[[ ${SD[ssel]} == *'|'* ]] && d2=${SD[ssel]#*|}
+	elif ((ssel == n)); then
+		d1="Roda o comando mostrado abaixo"
+		d2="Enter aqui ou r em qualquer linha"
+	else
+		d1="Volta ao menu sem rodar nada"
+		d2=""
+	fi
+	layout
+	w=$((W - 6))
+	((w > 0)) || w=1
+	((lw + 3 + mv + 4 <= w)) && arrows=1 # só mostra ‹ › se o valor ainda couber
+	for ((i = 0; i < n; i++)); do
+		v=$(nth "${SN[i]}" "${SV[i]}")
+		if ((arrows)); then (($(cnt "${SN[i]}") > 1)) && [[ -z ${SU[i]} ]] && v="‹ $v ›" || v="  $v"; fi
+		printf -v pad '%*s' $((lw - ${#SL[i]})) ''
+		option_rows+=("${SL[i]}$pad   $v")
+	done
 	paint "$(
-		local i x lw=0 mv=0 arrows=0 v pad d1 d2 w cmd
-		local -a vs
-		cmd=$(show_cmd "${RUN[@]}")
-		for ((i = 0; i < n; i++)); do
-			((${#SL[i]} > lw)) && lw=${#SL[i]}
-			IFS='|' read -ra vs <<<"${SN[i]}"
-			for x in "${vs[@]}"; do ((${#x} > mv)) && mv=${#x}; done
-		done
-		if ((ssel < n)) && [[ -n ${SU[ssel]} ]]; then
-			d1="Não funciona nesse sistema:"
-			d2=${SU[ssel]}
-		elif ((ssel < n)); then
-			d1=${SD[ssel]%%|*}
-			d2=""
-			[[ ${SD[ssel]} == *'|'* ]] && d2=${SD[ssel]#*|}
-		elif ((ssel == n)); then
-			d1="Roda o comando mostrado abaixo"
-			d2="Enter aqui ou r em qualquer linha"
-		else
-			d1="Volta ao menu sem rodar nada"
-			d2=""
-		fi
-		layout $((n + 14)) # caixa das opções (n + 3 linhas + 2 bordas), descrição (4), comando (4) e a linha de teclas
-		w=$((W - 6))
-		((lw + 3 + mv + 4 <= w)) && arrows=1 # as setas ‹ › só entram se o maior valor ainda couber (terminal estreito: valor puro, não cortado)
 		box_top "$TITLE"
-		for ((i = 0; i < n; i++)); do
-			v=$(nth "${SN[i]}" "${SV[i]}")
-			if ((arrows)); then (($(cnt "${SN[i]}") > 1)) && [[ -z ${SU[i]} ]] && v="‹ $v ›" || v="  $v"; fi # sem setas no que não gira
-			printf -v pad '%*s' $((lw - ${#SL[i]})) ''
-			box_row "${SL[i]}$pad   $v" $((i == ssel)) $((${#SU[i]} > 0))
-		done
+		for ((i = 0; i < n; i++)); do box_row "${option_rows[i]}" $((i == ssel)) $(( ${#SU[i]} > 0 )); done
 		box_row ""
 		box_row "▶ Executar" $((ssel == n))
 		box_row "← Voltar" $((ssel == n + 1))
@@ -725,8 +767,7 @@ sub_draw() { # ssel (do submenu): 0..n-1 são as opções, n é "Executar" e n+1
 		box_row "$d2"
 		box_bottom
 		box_top "Comando"
-		box_row "${cmd:0:w}"
-		box_row "${cmd:w:w}"
+		box_row "$cmd"
 		box_bottom
 		printf '%s ↑↓ mover  ←→ mudar  r rodar  q voltar\n' "$LP"
 	)"

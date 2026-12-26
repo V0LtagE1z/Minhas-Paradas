@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install system dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends \
+            ca-certificates curl git gnupg gddrescue python3.12-venv shellcheck sudo xz-utils zstd
+
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install Python dependencies
+        run: |
+          python3.12 --version
+          python3.12 -c 'import ssl'
+          python3.12 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --disable-pip-version-check "lupa==2.9"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Check Bash syntax
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' script; do
+            bash -n "$script"
+          done < <(find . -type f -name '*.sh' -not -path './.git/*' -print0)
+
+      - name: Configure Git identity for tests
+        run: |
+          git config --global user.name "CI Test"
+          git config --global user.email "ci@example.invalid"
+
+      - name: Run test suite
+        run: |
+          set -euo pipefail
+          for test_script in tests/*.test.sh; do
+            echo "::group::$test_script"
+            bash "$test_script"
+            echo "::endgroup::"
+          done
+
+      - name: Run ShellCheck
+        run: |
+          find . -type f -name '*.sh' -not -path './.git/*' -print0 |
+            xargs -0 -r shellcheck --severity=error

@@ -167,8 +167,8 @@ if [[ ${U[0]:-} != skip ]]; then
 	# Repo de mentira: duas imagens (uma com extensão maiúscula e espaço), um texto e uma subpasta, que não são wallpapers.
 	mkdir -p "$tmp/wp/Wallpapers/sub"
 	echo texto >"$tmp/wp/Wallpapers/notas.txt"
-	cp "$repo/Wallpapers/"* "$tmp/wp/Wallpapers/"
-	cp "$repo/Wallpapers/"* "$tmp/wp/Wallpapers/Foto Grande.PNG"
+	cp "$repo/Wallpapers/Lua E Terra.jpg" "$tmp/wp/Wallpapers/"
+	cp "$repo/Wallpapers/Lua E Terra.jpg" "$tmp/wp/Wallpapers/Foto Grande.PNG"
 	chmod -R a+rX "$tmp/wp"
 	# shellcheck disable=SC2016  # o $HOME é para o script de mentira expandir, não para este
 	printf '#!/bin/sh\necho "${FAKE_XDG:-$HOME}"\n' >"$tmp/fake/xdg-user-dir"
@@ -301,7 +301,8 @@ if [[ ${U[0]:-} != skip ]]; then
 	[[ $EUID -ne 0 ]] || chown -R 65534:65534 "$tmp/clone-src"
 	wp REPO_URL="$tmp/clone-src" REPO_DIR="$tmp/uhome/clone" -- --wallpapers
 	ok
-	[[ $(ls "$tmp/uhome/Pictures/Wallpapers" 2>&1) == $'Foto Grande.PNG\Lua E Terra.jpg' ]] ||
+	expected=$(printf 'Foto Grande.PNG\nLua E Terra.jpg')
+	[[ $(ls "$tmp/uhome/Pictures/Wallpapers" 2>&1) == "$expected" ]] ||
 		{
 			echo "FALHOU: clone: esperava só as 2 imagens: $(ls -R "$tmp/uhome" 2>&1 | tr '\n' ' ')"
 			fail=1
