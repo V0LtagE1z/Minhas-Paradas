@@ -721,9 +721,9 @@ sub_draw() { # ssel (do submenu): 0..n-1 são as opções, n é "Executar" e n+1
 	compose
 	cmd=$(show_cmd "${RUN[@]}")
 	for ((i = 0; i < n; i++)); do
-		(${#SL[i]} > lw) && lw=${#SL[i]}
+		((${#SL[i]} > lw)) && lw=${#SL[i]}
 		IFS='|' read -ra vs <<<"${SN[i]}"
-		for x in "${vs[@]}"; do (("${#x}" > mv)) && mv=${#x}; done
+		for x in "${vs[@]}"; do ((${#x} > mv)) && mv=${#x}; done
 	done
 	if ((ssel < n)) && [[ -n ${SU[ssel]} ]]; then
 		d1="Não funciona neste sistema:"
@@ -760,7 +760,7 @@ sub_draw() { # ssel (do submenu): 0..n-1 são as opções, n é "Executar" e n+1
 	paint "$(
 		layout "$height"
 		box_top "$TITLE"
-		for ((i = 0; i < n; i++)); do box_row "${option_rows[i]}" $((i == ssel)) $(("${#SU[i]}" > 0)); done
+		for ((i = 0; i < n; i++)); do box_row "${option_rows[i]}" $((i == ssel)) $(( ${#SU[i]} > 0 )); done
 		box_row ""
 		box_row "▶ Executar" $((ssel == n))
 		box_row "← Voltar" $((ssel == n + 1))
