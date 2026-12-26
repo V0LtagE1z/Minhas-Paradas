@@ -28,20 +28,18 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends \
-            ca-certificates git gnupg gddrescue libssl3t64 shellcheck xz-utils zstd
+            ca-certificates git gnupg gddrescue python3.12-venv shellcheck xz-utils zstd
 
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-
       - name: Install Python dependencies
         run: |
-          python -c 'import ssl'
-          python -m pip install --disable-pip-version-check lupa
+          python3 --version
+          python3 -c 'import ssl'
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --disable-pip-version-check lupa
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Check Bash syntax
         run: |
