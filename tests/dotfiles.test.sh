@@ -167,8 +167,8 @@ if [[ ${U[0]:-} != skip ]]; then
 	# Repo de mentira: duas imagens (uma com extensão maiúscula e espaço), um texto e uma subpasta, que não são wallpapers.
 	mkdir -p "$tmp/wp/Wallpapers/sub"
 	echo texto >"$tmp/wp/Wallpapers/notas.txt"
-	cp "$repo/Wallpapers/"* "$tmp/wp/Wallpapers/"
-	cp "$repo/Wallpapers/"* "$tmp/wp/Wallpapers/Foto Grande.PNG"
+	cp "$repo/Wallpapers/Lua E Terra.jpg" "$tmp/wp/Wallpapers/"
+	cp "$repo/Wallpapers/Lua E Terra.jpg" "$tmp/wp/Wallpapers/Foto Grande.PNG"
 	chmod -R a+rX "$tmp/wp"
 	# shellcheck disable=SC2016  # o $HOME é para o script de mentira expandir, não para este
 	printf '#!/bin/sh\necho "${FAKE_XDG:-$HOME}"\n' >"$tmp/fake/xdg-user-dir"
