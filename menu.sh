@@ -415,8 +415,8 @@ box_bottom() {
 wrap_text() { # texto largura — quebra por palavras, sem descartar conteúdo
 	local text=$1 width=$2
 	((width > 0)) || width=1
-	if [[ -z $text ]]; then
-		printf '\n'
+	if [[ -z $text || ${#text} -le $width ]]; then
+		printf '%s\n' "$text"
 	else
 		printf '%s\n' "$text" | fold -s -w "$width"
 	fi
@@ -469,14 +469,16 @@ draw() {
 	((inner < 36)) && inner=36
 	inner=$((inner - 6))
 	height=$((N + 9))
-	for ((i = 0; i < N; i++)); do
-		count=$(wrapped_line_count "${LBL[i]}" "$inner")
-		height=$((height + count - 1))
-	done
-	for d in "$d1" "$d2"; do
-		count=$(wrapped_line_count "$d" "$inner")
-		height=$((height + count - 1))
-	done
+	if ((rows > height)); then # só medir quebras quando há altura para centralizar o quadro
+		for ((i = 0; i < N; i++)); do
+			count=$(wrapped_line_count "${LBL[i]}" "$inner")
+			height=$((height + count - 1))
+		done
+		for d in "$d1" "$d2"; do
+			count=$(wrapped_line_count "$d" "$inner")
+			height=$((height + count - 1))
+		done
+	fi
 	paint "$(
 		layout "$height"
 		case $SCREEN in root) box_top "Minhas-Paradas" ;; install) box_top "Instalação" ;; wm) box_top "Gerenciadores de janela" ;; *) box_top "Backup" ;; esac
@@ -753,10 +755,12 @@ sub_draw() { # ssel (do submenu): 0..n-1 são as opções, n é "Executar" e n+1
 	done
 	rendered=("${option_rows[@]}" "" "▶ Executar" "← Voltar" "$d1" "$d2" "$cmd")
 	height=$((n + 13))
-	for v in "${rendered[@]}"; do
-		count=$(wrapped_line_count "$v" "$w")
-		height=$((height + count - 1))
-	done
+	if ((rows > height)); then
+		for v in "${rendered[@]}"; do
+			count=$(wrapped_line_count "$v" "$w")
+			height=$((height + count - 1))
+		done
+	fi
 	paint "$(
 		layout "$height"
 		box_top "$TITLE"
