@@ -48,6 +48,11 @@ jobs:
             bash -n "$script"
           done < <(find . -type f -name '*.sh' -not -path './.git/*' -print0)
 
+      - name: Configure Git identity for tests
+        run: |
+          git config --global user.name "CI Test"
+          git config --global user.email "ci@example.invalid"
+
       - name: Run test suite
         run: |
           set -euo pipefail
