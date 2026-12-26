@@ -332,33 +332,3 @@ has 'só em distro de desktop'
 
 ((fail)) && exit 1
 echo "dotfiles.test.sh: ok"
-Foto Grande.PNG\nLua E Terra.jpg' ]] ||
-		{
-			echo "FALHOU: clone: esperava só as 2 imagens: $(ls -R "$tmp/uhome" 2>&1 | tr '\n' ' ')"
-			fail=1
-		}
-	[[ ! -s $tmp/curl.log ]] || {
-		echo "FALHOU: com o clone não devia usar curl: $(cat "$tmp/curl.log" | tr '\n' ' ')"
-		fail=1
-	}
-
-	# --dotfiles sozinho não mexe nos wallpapers.
-	wp -- --dotfiles
-	ok
-	[[ ! -e $tmp/uhome/Pictures ]] || {
-		echo "FALHOU: --dotfiles criou a pasta de wallpapers"
-		fail=1
-	}
-fi
-U=()
-# Sem interface gráfica (proot, Termux, WSL) --wallpapers diz que não faz nada e não baixa nada.
-run FORCE_PROOT=1 -- --wallpapers
-ok
-has 'só em distro de desktop'
-[[ ! -s $tmp/curl.log ]] || {
-	echo "FALHOU: o proot baixou algo: $(fetched)"
-	fail=1
-}
-
-((fail)) && exit 1
-echo "dotfiles.test.sh: ok"
