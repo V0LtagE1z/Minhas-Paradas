@@ -424,6 +424,10 @@ wrap_text() { # texto largura — quebra por palavras, sem descartar conteúdo
 
 wrapped_line_count() { # texto largura — quantas linhas wrap_text produz (para centralizar o quadro)
 	local count=0 line
+	if ((${#1} <= $2)); then
+		printf '1'
+		return 0
+	fi
 	while IFS= read -r line; do count=$((count + 1)); done < <(wrap_text "$1" "$2")
 	printf '%d' "$count"
 }
@@ -431,7 +435,11 @@ wrapped_line_count() { # texto largura — quantas linhas wrap_text produz (para
 box_row() { # texto [1 = selecionado] [1 = não funciona aqui: vermelho]
 	local t=$1 m="  " st="" en="" pad line first=1
 	local -a wrapped=()
-	mapfile -t wrapped < <(wrap_text "$t" "$((W - 6))")
+	if ((${#t} <= W - 6)); then
+		wrapped=("$t")
+	else
+		mapfile -t wrapped < <(wrap_text "$t" "$((W - 6))")
+	fi
 	if [[ ${2:-} == 1 ]]; then
 		m="${ACC}❯${OFF} "
 		st=$REV
