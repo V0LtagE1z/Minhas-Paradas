@@ -1,6 +1,5 @@
-# Repository rules
+# Regras do repositório
 
-- CHANGELOG.md: log every user-visible change (behavior, option, script, dependency, CI).
-- README.md: update it when usage, installation or testing changes.
-- Refactors and tests with no visible effect need neither; say so in the PR description.
-- Write README.md and CHANGELOG.md entries in Brazilian Portuguese.
+- CHANGELOG.md: registre toda mudança que o usuário percebe (comportamento, opção, script, dependência, CI).
+- README.md: atualize quando mudar o modo de usar, instalar ou testar.
+- Refatoração e teste sem efeito visível não exigem nenhum dos dois; diga isso na descrição da PR.
