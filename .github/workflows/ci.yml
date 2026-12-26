@@ -35,9 +35,9 @@ jobs:
 
       - name: Install Python dependencies
         run: |
-          python3 --version
-          python3 -c 'import ssl'
-          python3 -m venv "$RUNNER_TEMP/venv"
+          python3.12 --version
+          python3.12 -c 'import ssl'
+          python3.12 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/python" -m pip install --disable-pip-version-check lupa
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
