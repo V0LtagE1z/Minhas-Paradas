@@ -1731,8 +1731,8 @@ pacman_version() { # imprime "7.1" a partir de "Pacman v7.1.0"
 
 conf_enable() { # ativa uma diretiva sem valor em [options] (descomenta ou insere)
 	local opt=$1 conf=$PACMAN_CONF
-	if grep -qE "^[[:space:]]*$opt[[:space:]]*$" "$conf"; then return 0; fi
-	if grep -qE "^[[:space:]]*#[[:space:]]*$opt[[:space:]]*$" "$conf"; then
+	if grep -qE "^[[:space:]]*${opt}[[:space:]]*$" "$conf"; then return 0; fi
+	if grep -qE "^[[:space:]]*#[[:space:]]*${opt}[[:space:]]*$" "$conf"; then
 		run $SUDO sed -i -E "s/^[[:space:]]*#[[:space:]]*($opt)[[:space:]]*$/\1/" "$conf"
 	else
 		run $SUDO sed -i "/^\[options\]/a $opt" "$conf"
@@ -1768,7 +1768,7 @@ patch_pacman_conf() {
 	# Diretivas que o pacman.conf da distro já lista (comentadas) também são ativadas.
 	local o
 	for o in DisableSandbox DisableSandboxFilesystem DisableSandboxSyscalls; do
-		if grep -qE "^[[:space:]]*#?[[:space:]]*$o[[:space:]]*$" "$conf"; then conf_enable "$o"; fi
+		if grep -qE "^[[:space:]]*#?[[:space:]]*${o}[[:space:]]*$" "$conf"; then conf_enable "$o"; fi
 	done
 
 	ver=$(pacman_version || true)
