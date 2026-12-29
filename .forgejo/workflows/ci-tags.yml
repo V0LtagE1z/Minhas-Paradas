@@ -1,0 +1,10 @@
+name: CI - Tags
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  test:
+    uses: ./.forgejo/workflows/ci.yml

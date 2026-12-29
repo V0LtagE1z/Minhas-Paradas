@@ -360,7 +360,7 @@ Opções dos submenus (cada uma vira um argumento ou uma variável de ambiente d
 - **Rode como usuário normal.** O `setup.sh`, o `oxwm-setup.sh` e o `caelestia-setup.sh` pedem `sudo` sozinhos; o `nvidia.sh` recusa root. A exceção é o **Backup no live boot** (SystemRescue): lá você já é root, e o `backup-disco.sh` aceita (e, como usuário normal, reexecuta com `sudo` ou `doas`).
 - **Os discos não são escolhidos no menu.** Escolher o disco que será lido ou sobrescrito não cabe numa opção que gira de valor (o nome ficaria cortado em terminal estreito): o `backup-disco.sh` lista os discos com tamanho, **modelo e serial** e pergunta o número, na tela normal. O submenu só traz as opções do comando.
 - **Testes:** `bash tests/menu.test.sh` (scripts de mentira, respostas por arquivo; preservação da última palavra em 36/40 colunas e quebra UTF-8), `bash tests/backup-disco.test.sh`, `bash tests/termux-backup.test.sh`, `bash tests/dotfiles.test.sh`, `bash tests/alarm-rootfs.test.sh`, `bash tests/caelestia.test.sh`, `bash tests/nvidia.test.sh`, `bash tests/gentoo.test.sh` e `bash tests/oxwm-zig.test.sh`.
-- **CI:** GitHub Actions executa `bash -n`, todos os testes `tests/*.test.sh` e ShellCheck em PRs para `main`, pushes na `main` e tags `v*`; o Dependabot verifica semanalmente as GitHub Actions (`.github/workflows/ci.yml` e `.github/dependabot.yml`).
+- **CI:** GitHub Actions e Forgejo Actions executam a mesma suíte por meio de `scripts/ci/run-tests.sh`. Os workflows mantêm runners, imagens e versões de checkout próprios. Por segurança, PRs de forks não são executados no runner autohospedado do Forgejo; eles continuam cobertos pelo GitHub Actions. O Dependabot verifica semanalmente as GitHub Actions.
 
 ### Rodar sem clonar (`curl | bash`)
 
