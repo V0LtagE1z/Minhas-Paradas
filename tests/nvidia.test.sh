@@ -7,6 +7,12 @@ here=$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")
 repo=$here/..
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# Isola a detecção de módulos do kernel real do runner.
+mkdir -p "$tmp/proc/driver" "$tmp/sys/module/nvidia_drm/parameters"
+: >"$tmp/proc/modules"
+
+export NVSH_PROC_ROOT="$tmp/proc"
+export NVSH_SYS_ROOT="$tmp/sys"
 fail=0
 bad() {
 	echo "FALHOU: $1"
@@ -194,6 +200,10 @@ res=$(
 # Detecção de pacotes do driver (Arch): o linux-firmware-nvidia casa com o padrão linux.*-nvidia.* mas é só firmware; antes ele
 # fazia o relatório dizer "Driver instalado, mas o módulo NÃO está carregado" numa máquina sem driver nenhum.
 mkdir -p "$tmp/fakebin"
+for cmd in modinfo nvidia-smi; do
+	printf '#!/bin/sh\nexit 1\n' >"$tmp/fakebin/$cmd"
+	chmod +x "$tmp/fakebin/$cmd"
+done
 printf '#!/bin/sh\ncat "$FAKE_PKGS"\n' >"$tmp/fakebin/pacman"
 chmod +x "$tmp/fakebin/pacman"
 res=$(
@@ -220,7 +230,7 @@ res=$(
 		((n++))
 		((n > 1))
 		;;
-	*) return 0 ;; esac }
+	*) return 0 ;; esac; }
 	run_root() { return 0; }
 	run() {
 		printf '%s\n' "$*" >>"$tmp/runlog"
