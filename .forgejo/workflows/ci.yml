@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+  workflow_call:
+
+jobs:
+  test:
+    # Não executar código de PRs provenientes de forks no runner
+    # autohospedado privilegiado do homelab.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
+    runs-on: ubuntu-24.04
+
+    container:
+      image: ghcr.io/catthehacker/ubuntu:js-24.04
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: https://data.forgejo.org/actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install system dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends \
+            ca-certificates curl git gnupg gddrescue python3.12-venv shellcheck sudo xz-utils zstd
+
+      - name: Prepare Python and run shared CI
+        run: |
+          set -Eeuo pipefail
+
+          python3.12 --version
+          python3.12 -c 'import ssl'
+
+          venv_dir="$(mktemp -d)"
+          trap 'rm -rf "$venv_dir"' EXIT
+
+          python3.12 -m venv "$venv_dir"
+          "$venv_dir/bin/python" -m pip install \
+            --disable-pip-version-check "lupa==2.9"
+
+          export PATH="$venv_dir/bin:$PATH"
+
+          ./scripts/ci/run-tests.sh

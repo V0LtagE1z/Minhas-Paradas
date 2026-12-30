@@ -40,7 +40,7 @@
 #   16  cancelado pelo usuário
 #
 # Ganchos de teste (opcionais):
-#   NVSH_PCI_ROOT  NVSH_OS_RELEASE  NVSH_DMI_ROOT  NVSH_SKIP_ENV_CHECK=1
+#   NVSH_PCI_ROOT  NVSH_PROC_ROOT NVSH_SYS_ROOT NVSH_OS_RELEASE  NVSH_DMI_ROOT  NVSH_SKIP_ENV_CHECK=1
 #   NVSH_ROOT (prefixo p/ arquivos de config na etapa 2)  NVSH_FAKE_EUID
 #
 # Limitação conhecida: se a dGPU estiver desligada pela BIOS/ACPI (modo
@@ -51,6 +51,8 @@
 NVSH_PCI_ROOT=${NVSH_PCI_ROOT:-/sys/bus/pci/devices}
 NVSH_OS_RELEASE=${NVSH_OS_RELEASE:-/etc/os-release}
 NVSH_DMI_ROOT=${NVSH_DMI_ROOT:-/sys/class/dmi/id}
+NVSH_PROC_ROOT=${NVSH_PROC_ROOT:-/proc}
+NVSH_SYS_ROOT=${NVSH_SYS_ROOT:-/sys}
 
 NV_VARS=(
 	NV_ENV_OK NV_ENV_REASON
@@ -347,12 +349,12 @@ nv_detect_driver() {
 	NV_SMI_OK=0
 	local v lic
 
-	grep -q '^nvidia ' /proc/modules 2>/dev/null && NV_MOD_LOADED=1
-	grep -q '^nouveau ' /proc/modules 2>/dev/null && NV_NOUVEAU_LOADED=1
+	grep -q '^nvidia ' "$NVSH_PROC_ROOT/modules" 2>/dev/null && NV_MOD_LOADED=1
+	grep -q '^nouveau ' "$NVSH_PROC_ROOT/modules" 2>/dev/null && NV_NOUVEAU_LOADED=1
 
-	if [[ -r /proc/driver/nvidia/version ]]; then
+	if [[ -r "$NVSH_PROC_ROOT/driver/nvidia/version" ]]; then
 		NV_MOD_LOADED=1
-		v=$(head -n1 /proc/driver/nvidia/version)
+		v=$(head -n1 "$NVSH_PROC_ROOT/driver/nvidia/version")
 		[[ $v == *"Open Kernel Module"* ]] && NV_MOD_KIND=open || NV_MOD_KIND=proprietary
 		NV_DRV_VERSION=$(grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' <<<"$v" | head -n1)
 	fi
@@ -367,10 +369,11 @@ nv_detect_driver() {
 		fi
 	fi
 
-	[[ -r /sys/module/nvidia_drm/parameters/modeset ]] &&
-		NV_DRM_MODESET=$(_cat /sys/module/nvidia_drm/parameters/modeset)
-	[[ -r /sys/module/nvidia_drm/parameters/fbdev ]] &&
-		NV_DRM_FBDEV=$(_cat /sys/module/nvidia_drm/parameters/fbdev)
+	[[ -r "$NVSH_SYS_ROOT/module/nvidia_drm/parameters/modeset" ]] &&
+		NV_DRM_MODESET=$(_cat "$NVSH_SYS_ROOT/module/nvidia_drm/parameters/modeset")
+
+	[[ -r "$NVSH_SYS_ROOT/module/nvidia_drm/parameters/fbdev" ]] &&
+		NV_DRM_FBDEV=$(_cat "$NVSH_SYS_ROOT/module/nvidia_drm/parameters/fbdev")
 
 	grep -rqsE '^[[:space:]]*(blacklist|install)[[:space:]]+nouveau' \
 		/etc/modprobe.d /usr/lib/modprobe.d /run/modprobe.d 2>/dev/null &&
@@ -571,7 +574,7 @@ nv_env() {
 }
 
 _row() { printf '  %-24s %s\n' "$1" "$2"; }
-_yn() { case $1 in yes | 1) echo sim ;; no | 0) echo não ;; *) echo "$1" ;; esac }
+_yn() { case $1 in yes | 1) echo sim ;; no | 0) echo não ;; *) echo "$1" ;; esac; }
 
 _print_notes() {
 	if [[ -n $NV_WARNINGS ]]; then
