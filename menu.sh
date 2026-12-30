@@ -757,7 +757,7 @@ sub_draw() { # ssel (do submenu): 0..n-1 são as opções, n é "Executar" e n+1
 	done
 	paint "$(
 		box_top "$TITLE"
-		for ((i = 0; i < n; i++)); do box_row "${option_rows[i]}" $((i == ssel)) $(( ${#SU[i]} > 0 )); done
+		for ((i = 0; i < n; i++)); do box_row "${option_rows[i]}" $((i == ssel)) $((${#SU[i]} > 0)); done
 		box_row ""
 		box_row "▶ Executar" $((ssel == n))
 		box_row "← Voltar" $((ssel == n + 1))
